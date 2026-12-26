@@ -57,7 +57,7 @@ This tutorial will cover the following content:
 
 # 1. Installation and setup
 
-Firstly, to utilize sparse matrices in R, we need to install two modified libraries: [Biobase](https://github.com/Bioconductor/Biobase) and [xbioc](https://github.com/renozao/xbioc). Subsequently, we will be incorporating an enhanced version of the [SCDC](https://meichendong.github.io/SCDC/articles/SCDC.html) library, which has undergone revisions to support sparse matrices, facilitate parallel processing, enable dynamic threshold for marker selection, among other advancements. Lastly, the necessary general libraries required for the entire pipeline execution will be imported.
+Firstly, we need to install [Biobase](https://bioconductor.org/packages/Biobase), which holds the expression data. Subsequently, we will be incorporating an enhanced version of the [SCDC](https://meichendong.github.io/SCDC/articles/SCDC.html) library, which has undergone revisions to support sparse matrices, facilitate parallel processing, enable dynamic threshold for marker selection, among other advancements. Lastly, the necessary general libraries required for the entire pipeline execution will be imported.
 ```{r importing_libraries, include=FALSE}
 source("scripts/util_custom.R", local = knitr::knit_global())
 
@@ -65,20 +65,12 @@ if (!require("devtools")) {
   install.packages("devtools")
 }
 
-#Check Biobase modified installation
+#Check Biobase installation
 if("Biobase" %in% rownames(installed.packages())){
   library(Biobase)
 }else{
-  devtools::install_github( repo = "crhisto/Biobase" )
+  BiocManager::install("Biobase")
   library(Biobase)
-}
-
-#Check xbioc modified installation
-if("xbioc" %in% rownames(installed.packages())){
-  library(xbioc)
-}else{
-  devtools::install_github( repo = "crhisto/xbioc" )
-  library(xbioc)
 }
 
 if("FDb.InfiniumMethylation.hg19" %in% rownames(installed.packages())){

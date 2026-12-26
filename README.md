@@ -77,15 +77,14 @@ Before installing the `DecoFlex` package, there are several steps required to pr
 
 ## Additional Dependencies
 
-The DecoFlex package is designed to support large-scale scRNA-seq datasets. To effectively manage these datasets, particularly those represented as sparse matrices (dgCMatrix), we leverage specific libraries to enhance performance and efficiency. 
+DecoFlex keeps scRNA-seq data as sparse matrices (dgCMatrix) in `ExpressionSet` objects from [Biobase](https://bioconductor.org/packages/Biobase). Install Biobase from Bioconductor:
 
-Here are the required additional libraries you'll need:
+```R
+install.packages("BiocManager")
+BiocManager::install("Biobase")
+```
 
-1. **Biobase**: This package provides a foundational structure for representing biological data in R. It's an essential library for managing and processing large-scale biological data. You can install the custom version we utilize for DecoFlex from the following GitHub repository: [Biobase: https://github.com/crhisto/Biobase](https://github.com/crhisto/Biobase).
-
-2. **xbioc**: This is another crucial package that provides tools for handling, processing, and analyzing biological data. It extends Biobase's functionality and is necessary for handling sparse matrices in DecoFlex. Install the package from this repository: [xbioc: https://github.com/crhisto/xbioc](https://github.com/crhisto/xbioc).
-
-Ensure to install these libraries to get the best out of your DecoFlex experience.
+DecoFlex used to need modified versions of Biobase and xbioc, and no longer does. To replace the modified Biobase with the original one, run `BiocManager::install("Biobase", force = TRUE)`.
 
 ## R library Installation
 

@@ -619,6 +619,12 @@ getESET <- function (exprs, fdata, pdata)
   exprs <- Matrix::Matrix(exprs, sparse = TRUE)
   rownames(pdata) <- colnames(exprs)
   rownames(fdata) <- rownames(exprs)
-  eset <- Biobase::ExpressionSet(exprs, Biobase::AnnotatedDataFrame(pdata),
-                                 Biobase::AnnotatedDataFrame(fdata))
+  # ExpressionSet() only takes dense matrices directly, so a sparse one goes in
+  # as assayData. protocolData is given because its default also needs a dense
+  # matrix.
+  eset <- Biobase::ExpressionSet(
+    Biobase::assayDataNew(exprs = exprs),
+    phenoData = Biobase::AnnotatedDataFrame(pdata),
+    featureData = Biobase::AnnotatedDataFrame(fdata),
+    protocolData = Biobase::AnnotatedDataFrame(pdata[, 0, drop = FALSE]))
 }
