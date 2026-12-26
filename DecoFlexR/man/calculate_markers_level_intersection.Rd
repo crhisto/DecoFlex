@@ -9,9 +9,10 @@ calculate_markers_level_intersection(
   top_clusters_var,
   sub_clusters_var,
   top_clusters_list,
+  sample,
   param.logfc.threshold = 2,
   param.p_val_adj = 0.05,
-  marker_strategy = NULL,
+  marker_strategy = "keep_default_values",
   minimum_markers = 4,
   min_delta_cor_threshold = 0.05,
   verbose = FALSE
@@ -30,6 +31,9 @@ data.}
 \item{top_clusters_list}{A list or vector indicating the top clusters to be
 considered.}
 
+\item{sample}{A string representing the variable in \code{single_cell_data_exp}
+used to indicate the samples.}
+
 \item{param.logfc.threshold}{A numeric value representing the log fold change
 threshold for marker genes. Default is 2.0.}
 
@@ -37,7 +41,7 @@ threshold for marker genes. Default is 2.0.}
 threshold for marker genes. Default is 0.05.}
 
 \item{marker_strategy}{A character string specifying the overall strategy for
-marker gene handling. Default is NULL.}
+marker gene handling. Default is 'keep_default_values'.}
 
 \item{minimum_markers}{The minimum number of marker genes to be selected,
 default is set to 4. This can be adjusted based on the analysis

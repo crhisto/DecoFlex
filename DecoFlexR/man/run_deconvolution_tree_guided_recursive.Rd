@@ -24,6 +24,7 @@ run_deconvolution_tree_guided_recursive(
   marker_strategy = "keep_default_values",
   minimum_markers = 4,
   min_delta_cor_threshold = 0.05,
+  shared_level_markers = NULL,
   verbose = FALSE
 )
 }
@@ -91,6 +92,10 @@ requirements.}
 \item{min_delta_cor_threshold}{Minimum difference between the correlation of
 t and t-1 steps. The idea is to skip genes that have small changes in
 the correlation. For default it is a 5\%.}
+
+\item{shared_level_markers}{Markers shared by the groups of the levels above,
+which are not used here if delete_shared_level_markers is TRUE. The function
+sets it when it calls itself. Default is NULL.}
 
 \item{verbose}{A boolean indicating whether to print detailed messages during
 the execution of the function. Default is FALSE.}

@@ -420,6 +420,9 @@ run_deconvolution_simulation_generic_recursive <- function(
 #' @param min_delta_cor_threshold Minimum difference between the correlation of
 #'  t and t-1 steps. The idea is to skip genes that have small changes in
 #'  the correlation. For default it is a 5%.
+#' @param shared_level_markers Markers shared by the groups of the levels above,
+#'  which are not used here if delete_shared_level_markers is TRUE. The function
+#'  sets it when it calls itself. Default is NULL.
 #' @param verbose A boolean indicating whether to print detailed messages during
 #'  the execution of the function. Default is FALSE.
 #'
@@ -459,6 +462,7 @@ run_deconvolution_tree_guided_recursive <- function(
     use_global_makers = FALSE,
     global_markers_object = NULL,
     reference_type = 'basis.mvw',
+    shared_level_markers = NULL,
     verbose = FALSE){
 
   message(paste0('run_deconvolution_tree_guided_recursive - Verbose: ',
@@ -598,6 +602,8 @@ run_deconvolution_tree_guided_recursive <- function(
       reference = reference_w.top.cluster$basis,
       group_clusters_var = top_clusters_var,
       use_min_cor_strategy = use_min_cor_strategy,
+      delete_shared_level_markers = delete_shared_level_markers,
+      shared_level_markers = shared_level_markers,
       delete_shared_internal_markers = delete_shared_internal_markers,
       filter_markers = filter_markers,
       param.logfc.threshold = param.logfc.threshold.use,
@@ -687,21 +693,26 @@ run_deconvolution_tree_guided_recursive <- function(
   # In addition, if I'm analizing a cluster with just one cell type, I will
   # avoid this calculation since it doesn't make sense to
   # calculate it.
-  shared_level_markers = NULL
+  # The ones of the levels above are kept, since the bulk data still has the
+  # cell types of the other branches.
   if(delete_shared_level_markers){
-    shared_level_markers <- calculate_markers_level_intersection(
-      single_cell_data_exp = single_cell_data_exp,
-      top_clusters_var = top_clusters_var,
-      sub_clusters_var = sub_clusters_var,
-      top_clusters_list = top_clusters_list,
-      param.logfc.threshold = param.logfc.threshold.use,
-      param.p_val_adj = param.p_val_adj.use,
-      minimum_markers = minimum_markers.use,
-      percentile_markers = percentile_markers,
-      min_delta_cor_threshold = min_delta_cor_threshold.use,
-      percentile_markers.min_corr = percentile_markers.min_corr,
-      reference_type = reference_type,
-      verbose = verbose)
+    shared_level_markers <- union(
+      shared_level_markers,
+      calculate_markers_level_intersection(
+        single_cell_data_exp = single_cell_data_exp,
+        top_clusters_var = top_clusters_var,
+        sub_clusters_var = sub_clusters_var,
+        top_clusters_list = top_clusters_list,
+        sample = sample,
+        param.logfc.threshold = param.logfc.threshold.use,
+        param.p_val_adj = param.p_val_adj.use,
+        marker_strategy = marker_strategy,
+        minimum_markers = minimum_markers.use,
+        percentile_markers = percentile_markers,
+        min_delta_cor_threshold = min_delta_cor_threshold.use,
+        percentile_markers.min_corr = percentile_markers.min_corr,
+        reference_type = reference_type,
+        verbose = verbose))
   }
 
   # Create a variable to save the results of each deconvolution
@@ -789,6 +800,7 @@ run_deconvolution_tree_guided_recursive <- function(
         markers.clusters.parameter = markers.clusters.parameter.use,
         true_proportions = true_proportions[, current_hierarchy$celltype_list],
         delete_shared_level_markers = delete_shared_level_markers,
+        shared_level_markers = shared_level_markers,
         delete_shared_internal_markers = delete_shared_internal_markers,
         filter_markers = filter_markers,
         param.logfc.threshold = param.logfc.threshold.use,
@@ -1262,6 +1274,7 @@ run_deconvolution_tree_guided <- function(bulk_data, single_cell_data_exp,
       top_clusters_var = top_clusters_var,
       sub_clusters_var = sub_clusters_var,
       top_clusters_list = top_clusters_list,
+      sample = sample,
       param.logfc.threshold = param.logfc.threshold,
       param.p_val_adj = param.p_val_adj,
       marker_strategy = marker_strategy,
@@ -1401,12 +1414,14 @@ run_deconvolution_tree_guided <- function(bulk_data, single_cell_data_exp,
 #'  `single_cell_data_exp` used to indicate the subclusters.
 #' @param top_clusters_list A list or vector indicating the top clusters to be
 #'  considered.
+#' @param sample A string representing the variable in `single_cell_data_exp`
+#'  used to indicate the samples.
 #' @param param.logfc.threshold A numeric value representing the log fold change
 #'  threshold for marker genes. Default is 2.0.
 #' @param param.p_val_adj A numeric value representing the adjusted p-value
 #'  threshold for marker genes. Default is 0.05.
 #' @param marker_strategy A character string specifying the overall strategy for
-#'  marker gene handling. Default is NULL.
+#'  marker gene handling. Default is 'keep_default_values'.
 #' @param minimum_markers The minimum number of marker genes to be selected,
 #'  default is set to 4. This can be adjusted based on the analysis
 #'  requirements.
@@ -1424,9 +1439,11 @@ calculate_markers_level_intersection <- function(single_cell_data_exp,
                                                  top_clusters_var,
                                                  sub_clusters_var,
                                                  top_clusters_list,
+                                                 sample,
                                                  param.logfc.threshold = 2.0,
                                                  param.p_val_adj = 0.05,
-                                                 marker_strategy = NULL,
+                                                 marker_strategy =
+                                                   'keep_default_values',
                                                  minimum_markers = 4,
                                                  percentile_markers = NULL,
                                                  min_delta_cor_threshold = 0.05,
@@ -2050,9 +2067,14 @@ calculate_markers <- function(single_cell_data_exp,
                    paste(shQuote(names(global_markers_object)), collapse=", "), ' -- '))
     if(use_global_makers &&
        !is.null(global_markers_object) &&
-       (list_groups %in% names(global_markers_object))){
+       all(list_groups %in% names(global_markers_object))){
       #For the min correlation analysis for the specific celltypes
       list_markers.param <- global_markers_object[list_groups]
+      if(delete_shared_level_markers){
+        list_markers.param <- lapply(list_markers.param, function(markers){
+          markers[!(rownames(markers) %in% shared_level_markers), ]
+        })
+      }
       #For the global results, needed for the next level with all celltypes.
       list_markers <- global_markers_object
       message(paste0('Using global markers filtered: ', list_groups))
@@ -2288,6 +2310,7 @@ calculate_min_correlation_incremental_markers <- function(
   min_value <- 1
   optimum_n_marker = -1
   accumulative_corr_markers <- NULL
+  accumulative_corr_markers.temp <- NULL
 
   # 3. I'm adding a marker each time and comparing the correlation between
   # samples
