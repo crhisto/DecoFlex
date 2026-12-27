@@ -2272,6 +2272,12 @@ FindMarkers.proxy <- function(expression, cell_groups, group, rest_groups,
                 ' is not supported (roc and DESeq2)'))
   }
 
+  # Seurat installs it only until version 5.
+  if(test.use.value == 'LR' && !requireNamespace('lmtest', quietly = TRUE)){
+    stop("The test 'LR' needs the package lmtest. Install it with ",
+         "install.packages('lmtest')")
+  }
+
   if(is.null(marker_strategy)){
     marker_strategy <- 'keep_default_values'
   }

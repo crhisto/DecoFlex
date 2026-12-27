@@ -43,6 +43,7 @@ Imports:
     ggforce (>= 0.4.1)
 Suggests:
     knitr,
+    lmtest,
     rmarkdown,
     roxygen2 (>= 7.2.3),
     testthat (>= 3.1.7),
