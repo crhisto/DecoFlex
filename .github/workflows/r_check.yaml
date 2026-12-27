@@ -2,7 +2,7 @@
 # Need help debugging build failures? Start at https://github.com/r-lib/actions#where-to-find-help
 on:
   push:
-    branches: [main, master]
+    branches: ['**']
   pull_request:
     branches: [main, master]
 
@@ -18,7 +18,7 @@ jobs:
       - name: Installing texi2dvi for pdf creation
         run: sudo apt-get install -y texinfo texlive-fonts-extra texlive-base texlive-latex-recommended texlive-science texlive-latex-extra texlive-extra-utils
 
-      - uses: actions/checkout@v3
+      - uses: actions/checkout@v6
 
       - uses: actions/setup-python@v6
         with:
