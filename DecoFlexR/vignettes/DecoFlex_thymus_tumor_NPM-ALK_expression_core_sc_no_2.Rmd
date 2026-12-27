@@ -7726,6 +7726,7 @@ deco.alpha.beta.zero.results.partial.Hdac1.KO.top <- run_complete_deconvolution(
   partial_h_fixed=data.frame(partial_h_fixed.Hdac1.KO[, standard_name_thymus.Hdac1.KO]),
   w_mask_fixed=data.frame(mask_w.Hdac1.KO[,]),
   h_mask_fixed=data.frame(mask_h.Hdac1.KO[, standard_name_thymus.Hdac1.KO]),
+  scale_w_unfixed_col = 'partial',
   batches_partial_fixed=1)
 
 end_time <- Sys.time()
@@ -8453,6 +8454,7 @@ deco.alpha.beta.zero.results.partial.Hdac1.KO.cds <- run_complete_deconvolution(
   partial_h_fixed=data.frame(partial_h_fixed.Hdac1.KO.cds[, standard_name_thymus.Hdac1.KO]),
   w_mask_fixed=data.frame(mask_w.Hdac1.KO.cds),
   h_mask_fixed=data.frame(mask_h.Hdac1.KO.cds[, standard_name_thymus.Hdac1.KO]),
+  scale_w_unfixed_col = 'partial',
   batches_partial_fixed=1)
 
 end_time <- Sys.time()
@@ -8694,6 +8696,7 @@ deco.alpha.beta.zero.results.partial.Hdac1.KO.dp <- run_complete_deconvolution(
   partial_h_fixed=data.frame(partial_h_fixed.Hdac1.KO.dp[, standard_name_thymus.Hdac1.KO]),
   w_mask_fixed=data.frame(mask_w.Hdac1.KO.dp[,]),
   h_mask_fixed=data.frame(mask_h.Hdac1.KO.dp[, standard_name_thymus.Hdac1.KO]),
+  scale_w_unfixed_col = 'partial',
   batches_partial_fixed=1)
 
 end_time <- Sys.time()
