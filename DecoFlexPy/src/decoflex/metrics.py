@@ -48,7 +48,13 @@ def grid_search_table(results):
     its divergence. The table can be drawn with plots.plot_grid_search()."""
     return pd.DataFrame([{"alpha": r.alpha, "beta": r.beta,
                           "divergence": r.divergence_value,
-                          "delta": r.delta_divergence_value} for r in results])
+                          "delta": r.delta_divergence_value} for r in models(results)])
+
+
+def models(results):
+    """The models of a grid search. NMMFlex returns them inside the AsyncResult of
+    multiprocessing."""
+    return [r.get() if hasattr(r, "get") else r for r in results]
 
 
 def _pearson(a, b):

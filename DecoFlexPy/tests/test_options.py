@@ -6,6 +6,7 @@ import numpy as np
 import pandas as pd
 import pytest
 from conftest import TYPES
+from NMMFlex.grid_search import grid_search
 from scipy.stats import mannwhitneyu
 
 import decoflex
@@ -118,6 +119,20 @@ def test_plots(bulk, in_tree):
     axes = plots.plot_convergence(level.history)
     assert [line.get_label() for line in axes.get_lines()] == ["Total", "Change"]
     assert len(axes.get_lines()[0].get_xdata()) == len(level.history)
+
+
+def test_grid_search_of_nmmflex(bulk, in_tree):
+    reference = decoflex.build_reference(in_tree, "type", "sample", TYPES)
+    genes = bulk.index.intersection(reference.index)
+    x, w = bulk.loc[genes], reference.loc[genes]
+    results = grid_search().grid_search_parallelized_alpha_beta(
+        x, x, w, k=len(TYPES), alpha_list=[0, 0.5], beta_list=[1], max_iterations=20,
+        threads=1)
+    table = decoflex.grid_search_table(results)
+    assert list(table["alpha"]) == [0, 0.5]
+    assert list(table["beta"]) == [1, 1]
+    last = [r.get().running_info["divergence_value"].iloc[-1] for r in results]
+    assert list(table["divergence"]) == last
 
 
 def test_grid_search():
