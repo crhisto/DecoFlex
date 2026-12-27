@@ -1,5 +1,10 @@
 [![Go](https://github.com/crhisto/DecoFlex/actions/workflows/go.yml/badge.svg)](https://github.com/crhisto/DecoFlex/actions/workflows/go.yml)
 
+<br />
+<div align="center">
+    <img src="../images/DecoFlexGo.png" alt="DecoFlexGo" width="343" height="150">
+</div>
+
 # DecoFlex in Go (DecoFlexGo)
 
 Estimates the proportions of the cell types of bulk samples from single-cell data,

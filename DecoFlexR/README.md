@@ -1,6 +1,11 @@
 [![R-CMD-check](https://github.com/crhisto/DecoFlex/actions/workflows/r_check.yaml/badge.svg)](https://github.com/crhisto/DecoFlex/actions/workflows/r_check.yaml)
 [![test-coverage](https://github.com/crhisto/DecoFlex/actions/workflows/test-coverage.yaml/badge.svg)](https://github.com/crhisto/DecoFlex/actions/workflows/test-coverage.yaml)
 
+<br />
+<div align="center">
+    <img src="https://raw.githubusercontent.com/crhisto/DecoFlex/main/images/DecoFlexR.png" alt="DecoFlexR" width="300" height="150">
+</div>
+
 # DecoFlex in R (DecoFlexR)
 
 Estimates the proportions of the cell types of bulk samples from single-cell data,

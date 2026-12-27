@@ -29,12 +29,12 @@ DecoFlexR is a versatile tool that uses a unique deconvolution method to parse O
 
 The same method is available in several languages. The versions in Python, Go and Rust are tested against the results of the R package, and do not need R.
 
-| Language | Where | When to use it |
-|---|---|---|
-| R | [DecoFlexR](DecoFlexR) | The reference version. The rest of this page is about it. |
-| Python | [DecoFlexPy](DecoFlexPy) | With `AnnData` objects and the Python tools for single cells. |
-| Go | [DecoFlexGo](DecoFlexGo) | As a command, or inside Go programs. |
-| Rust | [DecoFlexRust](DecoFlexRust) | As a command, or inside Rust programs. The fastest version. |
+| | Language | Where | When to use it |
+|---|---|---|---|
+| <img src="images/DecoFlexR.png" alt="DecoFlexR" width="128" height="64"> | R | [DecoFlexR](DecoFlexR) | The reference version. The rest of this page is about it. |
+| <img src="images/DecoFlexPy.png" alt="DecoFlexPy" width="137" height="64"> | Python | [DecoFlexPy](DecoFlexPy) | With `AnnData` objects and the Python tools for single cells. |
+| <img src="images/DecoFlexGo.png" alt="DecoFlexGo" width="146" height="64"> | Go | [DecoFlexGo](DecoFlexGo) | As a command, or inside Go programs. |
+| <img src="images/DecoFlexRust.png" alt="DecoFlexRust" width="169" height="64"> | Rust | [DecoFlexRust](DecoFlexRust) | As a command, or inside Rust programs. The fastest version. |
 
 - [Benchmarks](BENCHMARKS.md): speed, memory and results of the four versions.
 - [To-do list](TODO.md): what the other versions do not have, and what is pending.

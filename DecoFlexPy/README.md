@@ -1,5 +1,10 @@
 [![Python](https://github.com/crhisto/DecoFlex/actions/workflows/python.yml/badge.svg)](https://github.com/crhisto/DecoFlex/actions/workflows/python.yml)
 
+<br />
+<div align="center">
+    <img src="../images/DecoFlexPy.png" alt="DecoFlexPy" width="320" height="150">
+</div>
+
 # DecoFlex in Python (DecoFlexPy)
 
 Estimates the proportions of the cell types of bulk samples from single-cell data,

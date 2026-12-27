@@ -1,5 +1,10 @@
 [![Rust](https://github.com/crhisto/DecoFlex/actions/workflows/rust.yml/badge.svg)](https://github.com/crhisto/DecoFlex/actions/workflows/rust.yml)
 
+<br />
+<div align="center">
+    <img src="../images/DecoFlexRust.png" alt="DecoFlexRust" width="395" height="150">
+</div>
+
 # DecoFlex in Rust (DecoFlexRust)
 
 Estimates the proportions of the cell types of bulk samples from single-cell data,
