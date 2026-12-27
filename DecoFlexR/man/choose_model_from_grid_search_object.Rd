@@ -15,9 +15,11 @@ choose_model_from_grid_search_object(
 Each element of the list should represent one model and include the alpha
 and beta parameters for that model.}
 
-\item{alpha}{Numeric, the alpha parameter of the model to be returned.}
+\item{alpha}{Numeric, the alpha parameter of the model to be returned. If
+NULL (default), it is not compared.}
 
-\item{beta}{Numeric, the beta parameter of the model to be returned.}
+\item{beta}{Numeric, the beta parameter of the model to be returned. If
+NULL (default), it is not compared.}
 }
 \value{
 The model from 'grid_search_result' that matches the provided alpha and beta
@@ -28,8 +30,8 @@ This function retrieves a specific model from a grid search result based on
 provided alpha and beta parameters.
 }
 \details{
-The function iterates through the 'grid_search_result' list until it finds a
-model that matches the provided alpha and beta parameters.
+The function iterates through the 'grid_search_result' list until it finds
+the first model that matches the provided alpha and beta parameters.
 If a matching model is found, the function returns the model; otherwise, it
 returns NULL.
 }

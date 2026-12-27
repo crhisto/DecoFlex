@@ -25,24 +25,15 @@
 
 #' Load Required Libraries
 #'
-#' This function is designed to load the NMMFlex library, a Python package.
-#' The function uses the `reticulate` package to facilitate interoperability
-#' between R and Python, allowing the use of Python scripts within the R
-#' environment. NMMFlex needs to be located at the specific path on your local
-#' machine for this function to work.
+#' Installs the Python package NMMFlex from its GitHub repository in the active
+#' Python environment, and loads it.
 #'
-#' @return A message indicating whether or not the NMMFlex library was
-#' successfully loaded.
+#' @return No return value. It shows a message if NMMFlex was loaded, and stops
+#' with an error if not.
 #'
 #' @details
-#' This function first attempts to install the Python package from a local
-#' directory using `reticulate::py_install`. It then tries to import the
-#' package. If the import is successful, it confirms that the package is
-#' installed and loaded. If not, it throws an error message. Make sure to
-#' adjust the path to the location of the NMMFlex package on your machine.
-#'
-#' @note Ensure that the Python package is located at the provided path on your
-#' machine before using this function.
+#' Select the environment first, for example with `reticulate::use_condaenv()`.
+#' The installation needs git and an internet connection.
 #'
 #' @import reticulate
 #'
@@ -50,61 +41,44 @@
 #'
 #' @export
 load_libraries <- function(){
-  # Download the NMMFlexPy code from www.github.com/crhisto/NMMFlex/NMMFlexPy
   reticulate::py_install(
-    packages="[git_hub_folder]/NMMFlex/NMMFlexPy",
+    packages=paste0('git+https://github.com/crhisto/NMMFlex.git',
+                    '#subdirectory=NMMFlexPy'),
     pip=TRUE)
-  NMMFlex <- reticulate::import('NMMFlex')
 
-  if(is.null(NMMFlex)){
-    stop('The NMMFlex package is not loaded and perhaps not installed.')
-  }else{
-    message('The external Python package NMMFlex has been imported and ',
-            'therefore is installed')
-  }
+  # It stops with an error if the package is not installed.
+  reticulate::import('NMMFlex')
+  message('The external Python package NMMFlex has been imported and ',
+          'therefore is installed')
 }
 
 #' Set up environment for NMMFlex
 #'
-#' The environment_creation function installs and verifies the NMMFlex Python
-#' package to prepare the required environment for using NMMFlex in R.
+#' The same as [load_libraries()].
 #'
-#' @import reticulate
-#'
-#' @return This function does not return any value.
+#' @return No return value.
 #'
 #' @export
 environment_creation <- function(){
-  # Download the NMMFlexPy code from www.github.com/crhisto/NMMFlex/NMMFlexPy
-  reticulate::py_install(
-    packages="[git_hub_folder]/NMMFlex/NMMFlexPy",
-    pip=TRUE)
-  NMMFlex <- reticulate::import('NMMFlex')
-
-
-  if(is.null(NMMFlex)){
-    stop('The NMMFlex package is not loaded and perhaps not installed.')
-  }else{
-    message('The external Python package NMMFlex has been imported and therefore
-            is installed')
-  }
+  load_libraries()
 }
 
 #' @title Run standard deconvolution
 #'
-#' @description This function is a wrapper for the MMNF library in python that
+#' @description This function is a wrapper for the NMMFlex library in python that
 #' is used for running a standard deconvolution process. This involves
 #' estimating the source distribution in a mixture model given some observed
 #' data.
 #'
 #' @name run_standard_deconvolution
 #'
-#' @param bulk_data_x A numeric vector, matrix, or data frame representing the
-#'  bulk data for the deconvolution.
-#' @param references_w A numeric vector, matrix, or data frame representing the
-#'  references for the deconvolution.
-#' @param markers A numeric vector or NULL. Represents the markers to be used
-#'  in the deconvolution. By default, this is set to NULL.
+#' @param bulk_data_x A matrix, sparse matrix or data frame with the bulk
+#'  data: genes in rows and samples in columns.
+#' @param references_w A matrix or data frame with the reference: genes in
+#'  rows and cell types in columns. It must have the same scale as the bulk
+#'  data.
+#' @param markers A vector with the genes to use, or NULL (default) to use
+#'  all the genes that are in both matrices.
 #' @param max_iterations A positive integer. Represents the maximum number of
 #'  iterations for the deconvolution process. By default, this is set to 10000.
 #' @param delta_threshold The convergence threshold for stopping the
@@ -112,9 +86,8 @@ environment_creation <- function(){
 #' @param verbose A boolean. If TRUE, the function will print additional details
 #'  during the execution. By default, this is set to FALSE.
 #'
-#' @return A list containing the results of the deconvolution. This might
-#'  include the estimated sources and the final weights depending on the
-#'  implementation of MMNF library in python.
+#' @return A list with the results, described in [trans_mult_deco_to_R()]. The
+#'  proportions are in h, with cell types in rows and samples in columns.
 #'
 #' @import reticulate
 #'
@@ -134,15 +107,19 @@ run_standard_deconvolution <- function(bulk_data_x,
   # reference.
   genes_intersection <- intersect(rownames(bulk_data_x),
                                   rownames(references_w))
-  bulk_data_x <- subset(bulk_data_x,
-                        rownames(bulk_data_x) %in% genes_intersection)
-  references_w <- references_w[genes_intersection, ]
+  if(length(genes_intersection) == 0){
+    stop('The bulk data and the reference do not have any gene in common. ',
+         'Please check that both use the same gene names.')
+  }
+  bulk_data_x <- bulk_data_x[genes_intersection, , drop = FALSE]
+  references_w <- references_w[genes_intersection, , drop = FALSE]
 
   # 3. In case that I have marker genes.
   if(!is.null(markers)){
     #I take the total of genes shared between the samples
-    bulk_data_x <- subset(bulk_data_x, rownames(bulk_data_x) %in% markers)
-    references_w <- references_w[rownames(references_w) %in% markers, ]
+    is_marker <- genes_intersection %in% markers
+    bulk_data_x <- bulk_data_x[is_marker, , drop = FALSE]
+    references_w <- references_w[is_marker, , drop = FALSE]
   }
 
   # 4. Print the parameters
@@ -154,42 +131,48 @@ run_standard_deconvolution <- function(bulk_data_x,
     message(paste0('genes_intersection: ', length(genes_intersection)))
   }
 
-  start_time <- Sys.time()
-
   # 5. Let's try the deconvolution method library. Import the NMMFlex python
   # library
   NMMFlex <- reticulate::import('NMMFlex')
   NMMFlex_factorization <- NMMFlex$factorization()
 
-  # For the reticulate library I have to specify the parameter type.
+  # For the reticulate library I have to specify the parameter type. The names
+  # of the samples and cell types are kept as they are with check.names.
   deco_result <- NMMFlex_factorization$run_deconvolution_multiple(
-    x_matrix = data.frame(bulk_data_x),
+    x_matrix = data.frame(as.matrix(bulk_data_x), check.names = FALSE),
     y_matrix = NULL,
     z_matrix = NULL,
     k = as.integer(k), alpha = as.double(0.0), beta = as.double(0.0),
     delta_threshold = delta_threshold,
     max_iterations = as.integer(max_iterations),
     proportion_constraint_h = as.logical(TRUE),
-    fixed_w = data.frame(references_w),
+    fixed_w = data.frame(as.matrix(references_w), check.names = FALSE),
     verbose = verbose)
 
-  end_time <- Sys.time()
-  end_time - start_time
+  result <- trans_mult_deco_to_R(deco_result)
 
-  # 6. We return the result of the deconvolution.
-  return(trans_mult_deco_to_R(deco_result))
+  # 6. The samples without expression can not be deconvoluted. NMMFlex returns
+  # -1 for them.
+  empty_samples <- which(Matrix::colSums(bulk_data_x) == 0)
+  if(length(empty_samples) > 0){
+    warning('The proportions of these samples are NA, since none of the ',
+            'markers is expressed in them: ',
+            paste(colnames(bulk_data_x)[empty_samples], collapse = ', '),
+            call. = FALSE)
+    result$h[, empty_samples] <- NA
+  }
+
+  # 7. We return the result of the deconvolution.
+  return(result)
 }
 
-#' @title title Run Complete Deconvolution
+#' @title Run Complete Deconvolution
 #'
 #' @description Function that runs the src with three matrices as input. You
 #' can define if the model is complete or partial in terms of the input and
 #' therefore the output. For example, if some matrices are fixed (e.g., WH),
 #' and Y is provided, then the variable Gamma = 0, resulting in Divergence(X|WG)
 #'  being zero, while the rest can still be calculated.
-#'
-#' @title Run Complete Deconvolution
-#' @description Deconvolution using three input matrices.
 #'
 #' @param x_matrix A matrix, Input matrix corresponding to a dataframe.
 #' @param y_matrix A matrix or NULL, Input matrix.
@@ -200,8 +183,8 @@ run_standard_deconvolution <- function(bulk_data_x,
 #' @param beta A numeric, The beta parameter value. Default is 0.0.
 #' @param delta_threshold A numeric, The convergence threshold for stopping the
 #'  deconvolution iterations. Default is 1e-10.
-#' @param max_iterations An integer, The maximum number of iterations to perform
-#'  during deconvolution. Default is 200.
+#' @param max_iterations Maximum number of iterations. If the divergence in
+#'  running_info is still going down at the end, use more. Default is 200.
 #' @param print_limit An integer, The iteration interval at which to print
 #'  progress messages during deconvolution. Default is 100.
 #' @param proportion_constraint_h A logical, Whether to apply a proportion
@@ -238,34 +221,38 @@ run_standard_deconvolution <- function(bulk_data_x,
 #'  positions that are fixed with TRUE values. Default is NULL.
 #' @param h_mask_fixed A matrix or NULL, A mask matrix for H defining the
 #'  positions that are fixed with TRUE values. Default is NULL.
+#' @param scale_w_unfixed_col How to scale the columns of W that are not fixed
+#'  when partial_w_fixed is given: 'partial', 'complete' or 'just_unknown'. All
+#'  of them divide by the root mean square, which only fits if the fixed columns
+#'  were scaled in that way too. Default is NULL, which keeps W in the units of
+#'  X.
 #' @param batches_partial_fixed An integer, Defines the number of batches
 #'  where the procedure will inject again the the partially fixed matrices.
 #'  Default is 1.
-#' @param constraint_type_w : str, optional
-#'  Type of constraint to apply to the w Matrix during
+#' @param constraint_type_w Type of constraint to apply to the w Matrix during
 #'  deconvolution depending on the data used.
 #'  Possible values are: 'sigmoid', 'power', 'exp', 'zero_one', or
-#'  None. If None, no constraint is applied.
-#' @param constraint_value_w : float or None, optional
-#'  The value to use for the constraint on the w Matrix.
-#'  If None and constraint_type_w is not None, a default value will
+#'  NULL. If NULL, no constraint is applied.
+#' @param constraint_value_w The value to use for the constraint on the w Matrix.
+#'  If NULL and constraint_type_w is not NULL, a default value will
 #'  be used.
-#' @param constraint_type_a : str, optional
-#'  Type of constraint to apply to the A Matrix during
+#' @param constraint_type_a Type of constraint to apply to the A Matrix during
 #'  deconvolution depending on the data used.
 #'  Possible values are: 'sigmoid', 'power', 'exp', 'zero_one', or
-#'  None. If None, no constraint is applied.
-#' @param constraint_value_a : float or None, optional
-#'  The value to use for the constraint on the A Matrix.
-#'  If None and constraint_type_a is not None, a default value
+#'  NULL. If NULL, no constraint is applied.
+#' @param constraint_value_a The value to use for the constraint on the A Matrix.
+#'  If NULL and constraint_type_a is not NULL, a default value
 #'  will be used.
 #' @param verbose A logical, Whether to display progress messages during
 #'  deconvolution. Default is TRUE.
 #'
-#' @return The deconvoluted matrix.
+#' @return A list with the results, described in [trans_mult_deco_to_R()].
 #'
 #' @details
-#' Raises an error if any of the input matrices.
+#' The initial matrices are random, so each run can give a different result. To
+#' get a more stable one, run it several times and keep the result with the
+#' lowest divergence_value, or give a reference in initialized_w.
+#'
 #' Raises an error if the shape of the input matrices and the rank k is not
 #' compatible.
 #' Raises an error if any of the parameter values are invalid or not in the
@@ -297,7 +284,7 @@ run_complete_deconvolution <- function(x_matrix,
                                        partial_h_fixed=NULL,
                                        w_mask_fixed=NULL,
                                        h_mask_fixed=NULL,
-                                       scale_w_unfixed_col='partial',
+                                       scale_w_unfixed_col=NULL,
                                        batches_partial_fixed=1,
                                        constraint_type_w=NULL,
                                        constraint_value_w=NULL,
@@ -390,23 +377,19 @@ run_complete_deconvolution <- function(x_matrix,
 #'  is not fixed.
 #' @param fixed_b A matrix or NULL, Fixed matrix B. If NULL, it implies that B
 #'  is not fixed.
-#' @param constraint_type_w : str, optional
-#'  Type of constraint to apply to the w Matrix during
+#' @param constraint_type_w Type of constraint to apply to the w Matrix during
 #'  deconvolution depending on the data used.
 #'  Possible values are: 'sigmoid', 'power', 'exp', 'zero_one', or
-#'  None. If None, no constraint is applied.
-#' @param constraint_value_w : float or None, optional
-#'  The value to use for the constraint on the w Matrix.
-#'  If None and constraint_type_w is not None, a default value will
+#'  NULL. If NULL, no constraint is applied.
+#' @param constraint_value_w The value to use for the constraint on the w Matrix.
+#'  If NULL and constraint_type_w is not NULL, a default value will
 #'  be used.
-#' @param constraint_type_a : str, optional
-#'  Type of constraint to apply to the A Matrix during
+#' @param constraint_type_a Type of constraint to apply to the A Matrix during
 #'  deconvolution depending on the data used.
 #'  Possible values are: 'sigmoid', 'power', 'exp', 'zero_one', or
-#'  None. If None, no constraint is applied.
-#' @param constraint_value_a : float or None, optional
-#'  The value to use for the constraint on the A Matrix.
-#'  If None and constraint_type_a is not None, a default value
+#'  NULL. If NULL, no constraint is applied.
+#' @param constraint_value_a The value to use for the constraint on the A Matrix.
+#'  If NULL and constraint_type_a is not NULL, a default value
 #'  will be used.
 #' @param model_type If the model is core expression or methylation, therefore
 #'  Y and X assignation are going to change.

@@ -5,7 +5,8 @@
 \title{Calculate Marker Genes Proxy}
 \usage{
 \method{FindMarkers}{proxy}(
-  seurat.reference,
+  expression,
+  cell_groups,
   group,
   rest_groups,
   test.use.value = "wilcox",
@@ -16,8 +17,11 @@
 )
 }
 \arguments{
-\item{seurat.reference}{A Seurat object used as the reference for marker gene
-calculation. This object contains the single-cell RNA-seq data.}
+\item{expression}{A sparse matrix with the values of the single cells: genes
+in rows and cells in columns.}
+
+\item{cell_groups}{A vector with the group of each cell. The cells of other
+groups, or without one, are not compared.}
 
 \item{group}{A string specifying the cell group (based on clustering) for
 which to calculate marker genes.}
@@ -25,17 +29,14 @@ which to calculate marker genes.}
 \item{rest_groups}{A list or vector specifying the remaining cell groups to
 be considered as background in the marker genes calculation.}
 
-\item{test.use.value}{String specifying the statistical test to use for
-marker identification. The methods currently supported include:
-'wilcox', 'bimod', 't', 'negbinom', 'poisson', 'LR', and 'MAST'. Please note
-that 'roc' and 'DESeq2' methods are currently not supported due to
-discrepancies in output values and support issues, respectively. Default is
-'wilcox'.}
+\item{test.use.value}{The test to use: 'wilcox' (default), 'bimod', 't',
+'negbinom', 'poisson', 'LR' or 'MAST'. 'roc' and 'DESeq2' are not
+supported.}
 
-\item{marker_strategy}{A string specifying the strategy to use in marker
-gene calculation.
-'keep_default_values' (default) retains the default values. Other strategies
-may be added in the future.}
+\item{marker_strategy}{What to do with the p-values that can not be
+calculated: 'keep_default_values' (default, the same as NULL) skips those
+genes, 'convert_inf_to_zero' takes the missing p-values as zero, and
+'threshold_cut' uses a sample of the cells if the group is very big.}
 
 \item{max.size.percentage}{Maximum acceptable size (as a proportion) for a
 group in the marker gene calculation. Default is 0.70.}
@@ -48,20 +49,15 @@ marker. Default is 2.0.}
 messages during function execution. Default is FALSE.}
 }
 \value{
-A list of marker genes for the specified cell group.
+A data frame with a row for each gene that has the minimum fold
+change and is in 10\% of the cells of one of the sides, ordered by p-value.
 }
 \description{
-The \code{FindMarkers.proxy} function is a flexible interface for identifying
-marker genes using various methods.It's designed to be readily extensible,
-facilitating the integration of novel marker calculation techniques in the
-future. The function calculates the markers for a specific group relative to
-all other cells (rest_groups) in a given Seurat object (seurat.reference).
+The \code{FindMarkers.proxy} function finds the genes with a higher expression in
+a group of cells than in the rest_groups.
 }
 \details{
-This function serves as a proxy to different methods for marker gene
-calculation. It currently supports several statistical tests and provides a
-convenient point of extension for the inclusion of additional marker
-calculation methods. Note that the support for different tests can be
-influenced by the characteristics of the single-cell experiments, and it's
-important to choose a method that's appropriate for your data.
+The p-values of 'wilcox' are calculated by presto, and the other ones by
+Seurat. The rest is calculated here because Seurat 4 and 5 use different fold
+changes and limits, and both change the names of the genes with '_'.
 }

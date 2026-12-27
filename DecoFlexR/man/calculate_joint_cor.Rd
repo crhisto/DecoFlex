@@ -4,16 +4,18 @@
 \alias{calculate_joint_cor}
 \title{Calculate Joint Correlation}
 \usage{
-calculate_joint_cor(reference, markers)
+calculate_joint_cor(reference, markers, method = "pearson")
 }
 \arguments{
 \item{reference}{A matrix or dataframe of reference data, with each
 column representing a sample and each row corresponding to a gene.}
 
 \item{markers}{A vector of marker genes, which will be used to subset the
-reference dataset for the correlation computation.
+reference dataset for the correlation computation.}
 
-@import stats}
+\item{method}{a character string indicating which correlation coefficient
+(or covariance) is to be computed. One of "pearson" (default), "kendall",
+or "spearman": can be abbreviated.}
 }
 \value{
 A single numeric value representing the average joint correlation.

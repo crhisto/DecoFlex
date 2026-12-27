@@ -21,18 +21,19 @@ calculate_best_clustering_generic(
 )
 }
 \arguments{
-\item{single_cell_data_exp}{A data frame or matrix containing single-cell
-expression data.}
+\item{single_cell_data_exp}{An ExpressionSet with the single cell data:
+genes in rows and cells in columns. See getESET() to create it.}
 
 \item{reference}{A reference data set or object to guide the clustering
 process.}
 
-\item{var_cell_type}{A string or variable indicating the cell type for each
-cell.}
+\item{var_cell_type}{A string with the variable of single_cell_data_exp
+that has the cell type of each cell.}
 
 \item{cell_types}{A vector of cell types present in the data.}
 
-\item{var_sample}{A string or variable indicating the sample for each cell.}
+\item{var_sample}{A string with the variable of single_cell_data_exp that
+has the sample (subject) of each cell.}
 
 \item{tree_level}{An integer indicating the current level of the tree
 hierarchy in the clustering process. Default is 0.}

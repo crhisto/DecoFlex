@@ -22,6 +22,10 @@ run_grid_search(
   fixed_h = NULL,
   fixed_a = NULL,
   fixed_b = NULL,
+  constraint_type_w = NULL,
+  constraint_value_w = NULL,
+  constraint_type_a = NULL,
+  constraint_value_a = NULL,
   model_type
 )
 }
@@ -73,6 +77,24 @@ is not fixed.}
 
 \item{fixed_b}{A matrix or NULL, Fixed matrix B. If NULL, it implies that B
 is not fixed.}
+
+\item{constraint_type_w}{Type of constraint to apply to the w Matrix during
+deconvolution depending on the data used.
+Possible values are: 'sigmoid', 'power', 'exp', 'zero_one', or
+NULL. If NULL, no constraint is applied.}
+
+\item{constraint_value_w}{The value to use for the constraint on the w Matrix.
+If NULL and constraint_type_w is not NULL, a default value will
+be used.}
+
+\item{constraint_type_a}{Type of constraint to apply to the A Matrix during
+deconvolution depending on the data used.
+Possible values are: 'sigmoid', 'power', 'exp', 'zero_one', or
+NULL. If NULL, no constraint is applied.}
+
+\item{constraint_value_a}{The value to use for the constraint on the A Matrix.
+If NULL and constraint_type_a is not NULL, a default value
+will be used.}
 
 \item{model_type}{If the model is core expression or methylation, therefore
 Y and X assignation are going to change.

@@ -2,7 +2,7 @@
 % Please edit documentation in R/NMMFlex_wrapper.R
 \name{run_complete_deconvolution}
 \alias{run_complete_deconvolution}
-\title{title Run Complete Deconvolution}
+\title{Run Complete Deconvolution}
 \usage{
 run_complete_deconvolution(
   x_matrix,
@@ -34,7 +34,12 @@ run_complete_deconvolution(
   partial_h_fixed = NULL,
   w_mask_fixed = NULL,
   h_mask_fixed = NULL,
+  scale_w_unfixed_col = NULL,
   batches_partial_fixed = 1,
+  constraint_type_w = NULL,
+  constraint_value_w = NULL,
+  constraint_type_a = NULL,
+  constraint_value_a = NULL,
   verbose = TRUE
 )
 }
@@ -56,8 +61,8 @@ run_complete_deconvolution(
 \item{delta_threshold}{A numeric, The convergence threshold for stopping the
 deconvolution iterations. Default is 1e-10.}
 
-\item{max_iterations}{An integer, The maximum number of iterations to perform
-during deconvolution. Default is 200.}
+\item{max_iterations}{Maximum number of iterations. If the divergence in
+running_info is still going down at the end, use more. Default is 200.}
 
 \item{print_limit}{An integer, The iteration interval at which to print
 progress messages during deconvolution. Default is 100.}
@@ -115,15 +120,39 @@ positions that are fixed with TRUE values. Default is NULL.}
 \item{h_mask_fixed}{A matrix or NULL, A mask matrix for H defining the
 positions that are fixed with TRUE values. Default is NULL.}
 
+\item{scale_w_unfixed_col}{How to scale the columns of W that are not fixed
+when partial_w_fixed is given: 'partial', 'complete' or 'just_unknown'. All
+of them divide by the root mean square, which only fits if the fixed columns
+were scaled in that way too. Default is NULL, which keeps W in the units of
+X.}
+
 \item{batches_partial_fixed}{An integer, Defines the number of batches
 where the procedure will inject again the the partially fixed matrices.
 Default is 1.}
+
+\item{constraint_type_w}{Type of constraint to apply to the w Matrix during
+deconvolution depending on the data used.
+Possible values are: 'sigmoid', 'power', 'exp', 'zero_one', or
+NULL. If NULL, no constraint is applied.}
+
+\item{constraint_value_w}{The value to use for the constraint on the w Matrix.
+If NULL and constraint_type_w is not NULL, a default value will
+be used.}
+
+\item{constraint_type_a}{Type of constraint to apply to the A Matrix during
+deconvolution depending on the data used.
+Possible values are: 'sigmoid', 'power', 'exp', 'zero_one', or
+NULL. If NULL, no constraint is applied.}
+
+\item{constraint_value_a}{The value to use for the constraint on the A Matrix.
+If NULL and constraint_type_a is not NULL, a default value
+will be used.}
 
 \item{verbose}{A logical, Whether to display progress messages during
 deconvolution. Default is TRUE.}
 }
 \value{
-The deconvoluted matrix.
+A list with the results, described in \code{\link[=trans_mult_deco_to_R]{trans_mult_deco_to_R()}}.
 }
 \description{
 Function that runs the src with three matrices as input. You
@@ -131,11 +160,12 @@ can define if the model is complete or partial in terms of the input and
 therefore the output. For example, if some matrices are fixed (e.g., WH),
 and Y is provided, then the variable Gamma = 0, resulting in Divergence(X|WG)
 being zero, while the rest can still be calculated.
-
-Deconvolution using three input matrices.
 }
 \details{
-Raises an error if any of the input matrices.
+The initial matrices are random, so each run can give a different result. To
+get a more stable one, run it several times and keep the result with the
+lowest divergence_value, or give a reference in initialized_w.
+
 Raises an error if the shape of the input matrices and the rank k is not
 compatible.
 Raises an error if any of the parameter values are invalid or not in the

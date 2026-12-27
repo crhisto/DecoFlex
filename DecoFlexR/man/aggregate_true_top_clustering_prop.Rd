@@ -13,20 +13,19 @@ aggregate_true_top_clustering_prop(
 )
 }
 \arguments{
-\item{single_cell_data_exp}{A data frame or matrix containing the single
-cell data.}
+\item{single_cell_data_exp}{An ExpressionSet with the single cell data:
+genes in rows and cells in columns. See getESET() to create it.}
 
-\item{true_prop}{A matrix or data frame containing the true proportions of
-the subclusters.}
+\item{true_prop}{A matrix or data frame with the true proportions:
+samples in rows and cell types in columns.}
 
-\item{top_clusters_var}{The variable name of the top clusters in the
-\code{single_cell_data_exp}.}
+\item{top_clusters_var}{A string with the variable of
+single_cell_data_exp that has the top cluster of each cell.}
 
-\item{top_clusters_list}{A list containing the identifiers of the top
-clusters.}
+\item{top_clusters_list}{A vector with the names of the top clusters.}
 
-\item{sub_clusters_var}{The variable name of the subclusters in the
-\code{single_cell_data_exp}.}
+\item{sub_clusters_var}{A string with the variable of
+single_cell_data_exp that has the cell type of each cell.}
 }
 \value{
 A matrix that contains the aggregated true proportions of the top

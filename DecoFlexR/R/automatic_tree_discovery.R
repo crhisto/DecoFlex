@@ -40,14 +40,14 @@
 #'
 #' @name hierachy_selection_plus_deconvolution
 #'
-#' @param single_cell_data_exp A data frame or matrix containing single-cell
-#'  expression data.
-#' @param var_cell_type A vector or factor indicating the cell type for each
-#'  cell.
+#' @param single_cell_data_exp An ExpressionSet with the single cell data:
+#'  genes in rows and cells in columns. See getESET() to create it.
+#' @param var_cell_type A string with the variable of single_cell_data_exp
+#'  that has the cell type of each cell.
 #' @param subset_celltypes A vector of cell types to subset for the analysis.
 #'  Default is NULL, implying all cell types are used.
-#' @param var_sample A vector or factor indicating the sample source for each
-#'  cell.
+#' @param var_sample A string with the variable of single_cell_data_exp that
+#'  has the sample (subject) of each cell.
 #' @param number_clusters_one_celltype An integer specifying the number of
 #'  clusters for each cell type. Default is 1.
 #' @param distance_method A string specifying the method to compute the
@@ -66,8 +66,8 @@
 #'  delete markers shared at level of the hierarchy. Default is FALSE.
 #' @param delete_shared_internal_markers A logical value indicating whether to
 #'  delete markers shared internally. Default is FALSE.
-#' @param filter_markers A vector specifying which markers to filter. Default
-#' is NULL.
+#' @param filter_markers A vector of genes that must not be used as markers.
+#'  Default is NULL.
 #' @param param.logfc.threshold A numeric value indicating the log-fold-change
 #'  threshold for marker selection. Default is 2.0.
 #' @param param.p_val_adj A numeric value indicating the adjusted p-value
@@ -110,7 +110,10 @@ hierachy_selection_plus_deconvolution <- function(
     var_cell_type = var_cell_type,
     subset_celltypes = subset_celltypes,
     number_clusters_one_celltype = number_clusters_one_celltype,
+    distance_method = distance_method,
+    hclust_method = hclust_method,
     min_size_leaf = min_size_leaf,
+    max_k_tried_hier_clustering = max_k_tried_hier_clustering,
     var_sample = var_sample,
     use_min_cor_strategy = use_min_cor_strategy,
     delete_shared_level_markers = delete_shared_level_markers,
@@ -151,14 +154,14 @@ hierachy_selection_plus_deconvolution <- function(
 #'
 #' @name calculate_best_cluster_global
 #'
-#' @param single_cell_data_exp A data frame or matrix containing single-cell
-#'  expression data.
-#' @param var_cell_type A vector or factor indicating the cell type for each
-#'  cell.
+#' @param single_cell_data_exp An ExpressionSet with the single cell data:
+#'  genes in rows and cells in columns. See getESET() to create it.
+#' @param var_cell_type A string with the variable of single_cell_data_exp
+#'  that has the cell type of each cell.
 #' @param subset_celltypes A vector of cell types to subset for the analysis.
 #'  Default is NULL, implying all cell types are used.
-#' @param var_sample A vector or factor indicating the sample source for each
-#'  cell.
+#' @param var_sample A string with the variable of single_cell_data_exp that
+#'  has the sample (subject) of each cell.
 #' @param use_min_cor_strategy A logical value indicating whether to use the
 #'  minimum correlation strategy. Default is TRUE.
 #' @param delete_shared_level_markers A logical value indicating whether to
@@ -208,13 +211,13 @@ calculate_best_cluster_global <- function(
     filter_main_markers =  TRUE,
     verbose = FALSE){
 
-  message("Starting tree-guided deconvolution...")
+  if(verbose){
+    message("Starting the discovery of the tree...")
+  }
 
   # In order to reproduce results I can use a seed for random values like
   # the hierarchical clustering
-  if(is.null(random_seed)){
-    rm(.Random.seed, envir=globalenv())
-  }else{
+  if(!is.null(random_seed)){
     # For testing: 240
     set.seed(random_seed)
   }
@@ -299,12 +302,12 @@ calculate_best_cluster_global <- function(
 #'
 #' @name filter_main_celltypes
 #'
-#' @param single_cell_data_exp A data frame or matrix containing single-cell
-#'  expression data.
+#' @param single_cell_data_exp An ExpressionSet with the single cell data:
+#'  genes in rows and cells in columns. See getESET() to create it.
 #' @param reference_celltypes_top A list of reference cell types to be used for
 #'  marker identification.
-#' @param group_clusters_var A string or variable indicating the clusters for
-#'  each cell.
+#' @param group_clusters_var A string with the variable of
+#'  single_cell_data_exp that has the group or cell type of each cell.
 #' @param use_min_cor_strategy A logical value indicating whether to use the
 #'  minimum correlation strategy. Default is TRUE.
 #' @param delete_shared_level_markers A logical value indicating whether to
@@ -376,14 +379,15 @@ filter_main_celltypes <- function(single_cell_data_exp,
 #'
 #' @name calculate_best_clustering_generic
 #'
-#' @param single_cell_data_exp A data frame or matrix containing single-cell
-#'  expression data.
+#' @param single_cell_data_exp An ExpressionSet with the single cell data:
+#'  genes in rows and cells in columns. See getESET() to create it.
 #' @param reference A reference data set or object to guide the clustering
 #'  process.
-#' @param var_cell_type A string or variable indicating the cell type for each
-#'  cell.
+#' @param var_cell_type A string with the variable of single_cell_data_exp
+#'  that has the cell type of each cell.
 #' @param cell_types A vector of cell types present in the data.
-#' @param var_sample A string or variable indicating the sample for each cell.
+#' @param var_sample A string with the variable of single_cell_data_exp that
+#'  has the sample (subject) of each cell.
 #' @param tree_level An integer indicating the current level of the tree
 #'  hierarchy in the clustering process. Default is 0.
 #' @param leaf_number An integer indicating the number of leaf nodes in the tree
@@ -553,8 +557,12 @@ calculate_best_clustering_generic <- function(
         tree_level = (tree_level + 1),
         leaf_number = leaf_counter,
         number_clusters_one_celltype = number_clusters_one_celltype,
+        distance_method = distance_method,
+        hclust_method = hclust_method,
         min_size_leaf = min_size_leaf,
-        var_sample = var_sample)
+        max_k_tried_hier_clustering = max_k_tried_hier_clustering,
+        var_sample = var_sample,
+        verbose = verbose)
       # Adding the leaf result to the list.
       next_level_clustering[[leaf_counter]] <- results_leaf
 
@@ -600,15 +608,16 @@ calculate_best_clustering_generic <- function(
 #'
 #' @name calculate_k_clustering
 #'
-#' @param single_cell_data_exp A data frame or matrix containing single-cell
-#'  expression data.
+#' @param single_cell_data_exp An ExpressionSet with the single cell data:
+#'  genes in rows and cells in columns. See getESET() to create it.
 #' @param reference A reference data set or object to guide the clustering
 #'  process.
-#' @param var_cell_type A string or variable indicating the cell type for each
-#'  cell.
+#' @param var_cell_type A string with the variable of single_cell_data_exp
+#'  that has the cell type of each cell.
 #' @param cell_types A vector of cell types present in the data.
 #' @param k_value An integer indicating the number of clusters to be created.
-#' @param var_sample A string or variable indicating the sample for each cell.
+#' @param var_sample A string with the variable of single_cell_data_exp that
+#'  has the sample (subject) of each cell.
 #' @param distance_method A string indicating the distance measure to be used
 #'  for clustering. This must be one of "euclidean", "maximum", "manhattan",
 #'  "canberra", "binary" or "minkowski". Any unambiguous substring can be given.
@@ -711,8 +720,9 @@ plot_hierarchical_clustering <- function(hierar_clust, k_value,
   # Plotting dendrogram
   plot(hierar_clust, main = title)
 
-  # Cutting tree by height
-  graphics::abline(h = 110, col = "green")
+  # Height that cuts the tree in k_value groups
+  heights <- sort(hierar_clust$height, decreasing = TRUE)
+  graphics::abline(h = mean(heights[c(k_value - 1, k_value)]), col = "green")
 
   # green line with the cluster selected
   stats::rect.hclust(hierar_clust, k = k_value, border = "green")
@@ -736,11 +746,11 @@ plot_hierarchical_clustering <- function(hierar_clust, k_value,
 #' @return This function generates a heatmap as a side-effect. It does not
 #'  return any value.
 #'
-#'  @import grDevices
-#'  @import ggplot2
-#'  @import gplots
-#'  @import graphics
-#'  @import stats
+#' @import grDevices
+#' @import ggplot2
+#' @import gplots
+#' @import graphics
+#' @import stats
 #'
 #' @export
 plot_heatmap_correlation_reference <- function(reference_w.k.celltypes,

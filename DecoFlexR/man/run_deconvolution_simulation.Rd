@@ -22,19 +22,21 @@ run_deconvolution_simulation(
 )
 }
 \arguments{
-\item{single_cell_data_exp}{A data frame representing the single cell data
-for the deconvolution simulation.}
+\item{single_cell_data_exp}{An ExpressionSet with the single cell data:
+genes in rows and cells in columns. See getESET() to create it.}
 
-\item{top_clusters_var}{A vector indicating the top clusters variables.}
+\item{top_clusters_var}{A string with the variable of
+single_cell_data_exp that has the top cluster of each cell.}
 
-\item{top_clusters_list}{A list containing the top clusters.}
+\item{top_clusters_list}{A vector with the names of the top clusters.}
 
-\item{sub_clusters_var}{A vector indicating the sub clusters variables.}
+\item{sub_clusters_var}{A string with the variable of
+single_cell_data_exp that has the cell type of each cell.}
 
-\item{sub_clusters_list}{A list containing the sub clusters.}
+\item{sub_clusters_list}{A vector with the names of the cell types.}
 
-\item{sample}{A numeric or integer value indicating the sample size for the
-deconvolution simulation.}
+\item{sample}{A string with the variable of single_cell_data_exp that has
+the sample (subject) of each cell.}
 
 \item{use_min_cor_strategy}{A boolean. If TRUE, the function uses minimum
 correlation strategy. Default is FALSE.}
@@ -45,7 +47,8 @@ will be deleted. Default is TRUE.}
 \item{delete_shared_internal_markers}{A boolean. If TRUE, shared internal
 markers will be deleted. Default is TRUE.}
 
-\item{filter_markers}{A vector of markers to filter, or NULL. Default is NULL}
+\item{filter_markers}{A vector of genes that must not be used as markers.
+Default is NULL.}
 
 \item{param.logfc.threshold}{A numeric value indicating the log fold change
 threshold. Default is 2.0.}
@@ -53,8 +56,10 @@ threshold. Default is 2.0.}
 \item{param.p_val_adj}{A numeric value indicating the adjusted p-value
 threshold. Default is 0.05.}
 
-\item{marker_strategy}{A character string specifying the marker strategy.
-Default is 'keep_default_values'.}
+\item{marker_strategy}{What to do with the p-values that can not be
+calculated: 'keep_default_values' (default, the same as NULL) skips those
+genes, 'convert_inf_to_zero' takes the missing p-values as zero, and
+'threshold_cut' uses a sample of the cells if the group is very big.}
 
 \item{verbose}{A boolean. If TRUE, the function will print additional details
 during the execution. Default is FALSE.}

@@ -7,9 +7,8 @@
 environment_creation()
 }
 \value{
-This function does not return any value.
+No return value.
 }
 \description{
-The environment_creation function installs and verifies the NMMFlex Python
-package to prepare the required environment for using NMMFlex in R.
+The same as \code{\link[=load_libraries]{load_libraries()}}.
 }

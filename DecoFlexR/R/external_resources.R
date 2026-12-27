@@ -34,8 +34,8 @@
 #'  matrix. This parameter is optional, with the default being NULL.
 #' @param ct.varname A string that indicates the variable name for 'cell types'
 #'  in the 'x' dataset.
-#' @param sample A string that indicates the variable name for subject/samples
-#'  in the 'x' dataset.
+#' @param sample A string with the variable of x that has the sample
+#'  (subject) of each cell.
 #' @param ct.cell.size A vector of cell size factors corresponding to the ct.sub
 #'  according to prior knowledge. The default is NULL, which means the "library
 #'  size" is calculated based on the data. If a vector is provided, the names
@@ -65,10 +65,11 @@ create_basis_multiple <- function(x, ct.sub = NULL, ct.varname, sample,
   if (is.null(ct.sub)){
     ct.sub <- unique(x@phenoData@data[,ct.varname])
   }
-  ct.sub <- ct.sub[!is.na(ct.sub)]
+  # As text, since a factor would select the columns below by its codes
+  ct.sub <- as.character(ct.sub[!is.na(ct.sub)])
   x.sub <- x[,x@phenoData@data[,ct.varname] %in% ct.sub]
 
-  # qc: remove non-zero genes
+  # qc: remove the genes that are zero in all the cells
   x.sub <- x.sub[rowSums(Biobase::exprs(x.sub)) > 0,]
 
   # Calculate sample mean & sample variance matrix: genes by cell types
@@ -78,8 +79,8 @@ create_basis_multiple <- function(x, ct.sub = NULL, ct.varname, sample,
   ct_sample.id <- paste(ct.id,sample.id, sep = '%')
 
   mean.mat <- sapply(unique(ct_sample.id), function(id){
-    y = as.matrix(countmat[, ct_sample.id %in% id])
-    apply(y,1,sum, na.rm = TRUE)/sum(y)
+    y = countmat[, ct_sample.id %in% id, drop = FALSE]
+    Matrix::rowSums(y, na.rm = TRUE)/sum(y)
   })
   mean.id <- do.call('rbind',strsplit(unique(ct_sample.id), split = '%'))
 
@@ -90,24 +91,28 @@ create_basis_multiple <- function(x, ct.sub = NULL, ct.varname, sample,
       message("Warning: the cell type [", id,"] is only available",
               " in at most 1 subject!")
     } else {
-      res = apply(y, 1, stats::var, na.rm = TRUE)
+      res = MatrixGenerics::rowVars(y, na.rm = TRUE)
     }
     return(res)
   })
 
   sum.mat2 <- sapply(unique(sample.id), function(sid) {
     sapply(unique(ct.id), function(id) {
-      y = as.matrix(countmat[, ct.id %in% id & sample.id %in% sid])
+      y = countmat[, ct.id %in% id & sample.id %in% sid, drop = FALSE]
       if (ncol(y)>0){
         out = sum(y)/ncol(y)
       } else {
-        out = 0
+        # A cell type that is not in this sample must not count as size zero in
+        # the mean over samples. The original SCDC function uses zero.
+        out = NA
       }
       return(out)
     })
   })
-  rownames(sum.mat2) <- unique(ct.id)
-  colnames(sum.mat2) <- unique(sample.id)
+  # With one cell type sapply returns a vector instead of a matrix
+  sum.mat2 <- matrix(sum.mat2, nrow = length(unique(ct.id)),
+                     dimnames = list(as.character(unique(ct.id)),
+                                     unique(sample.id)))
 
   # library size factor calculated from the samples:
   if (is.null(ct.cell.size)){
@@ -124,12 +129,12 @@ create_basis_multiple <- function(x, ct.sub = NULL, ct.varname, sample,
     z <- sum.mat[mean.id[,1]]
     mean.mat.z <- t(t(mean.mat)*z)
     y = as.matrix(mean.mat.z[,mean.id[,1] %in% id])
-    apply(y,1,mean, na.rm = TRUE)
+    rowMeans(y, na.rm = TRUE)
   })
 
   # weighted basis matrix
   my.max <- function(x, ...) {
-    y <- apply(x, 1, max, na.rm = TRUE)
+    y <- MatrixGenerics::rowMaxs(x, na.rm = TRUE)
     if (stats::median(y, na.rm = T) == 0){
       outx = y
     }else{
@@ -143,7 +148,7 @@ create_basis_multiple <- function(x, ct.sub = NULL, ct.varname, sample,
       y = countmat[, ct.id %in% id & sample.id %in% sid,
                    drop = FALSE]
       if (ncol(y)>0){
-        out = apply(y, 1, stats::var, na.rm = T)
+        out = MatrixGenerics::rowVars(y, na.rm = TRUE)
       } else {
         out = rep(0, nrow(y))
       }
@@ -164,35 +169,29 @@ create_basis_multiple <- function(x, ct.sub = NULL, ct.varname, sample,
     return(y)
   }))
 
-  var.adj.q <- t(apply(var.adj, 1, function(y){
-    y[y<q15] <- q15[y<q15]
-    y[y>q85] <- q85[y>q85]
-    return(y)}
-  )
-  )
-
   if(verbose){
     message("Creating Basis Matrix adjusted for maximal variance weight")
   }
 
   mean.mat.mvw <- sapply(unique(ct_sample.id), function(id){
     sid = unlist(strsplit(id,'%'))[2]
-    y = as.matrix(countmat[, ct_sample.id %in% id])
-    yy = sweep(y, 1, sqrt(var.adj.q[,sid]), '/')
-    apply(yy,1,sum, na.rm = TRUE)/sum(yy)
+    y = countmat[, ct_sample.id %in% id, drop = FALSE]
+    yy = Matrix::rowSums(y, na.rm = TRUE)/sqrt(var.adj.q[,sid])
+    yy[is.nan(yy)] <- 0
+    yy/sum(yy)
   })
 
   basis.mvw <- sapply(unique(mean.id[,1]), function(id){
     z <- sum.mat[mean.id[,1]]
     mean.mat.z <- t(t(mean.mat.mvw)*z)
     y = as.matrix(mean.mat.z[,mean.id[,1] %in% id])
-    apply(y,1,mean, na.rm = TRUE)
+    rowMeans(y, na.rm = TRUE)
   })
 
   # reorder columns
-  basis.mvw <- basis.mvw[,ct.sub]
-  sigma <- sigma[, ct.sub]
-  basis <- basis[, ct.sub]
+  basis.mvw <- basis.mvw[, ct.sub, drop = FALSE]
+  sigma <- sigma[, ct.sub, drop = FALSE]
+  basis <- basis[, ct.sub, drop = FALSE]
   sum.mat <- sum.mat[ct.sub]
 
   return(list(basis = basis, sum.mat = sum.mat,
@@ -213,8 +212,8 @@ create_basis_multiple <- function(x, ct.sub = NULL, ct.varname, sample,
 #'  matrix. This parameter is optional, with the default being NULL.
 #' @param ct.varname A string that indicates the variable name for 'cell types'
 #'  in the 'x' dataset.
-#' @param sample A string that indicates the variable name for subject/samples
-#'  in the 'x' dataset.
+#' @param sample A string with the variable of x that has the sample
+#'  (subject) of each cell, or NULL if there is none.
 #' @param ct.cell.size A vector of cell size factors corresponding to the ct.sub
 #'  according to prior knowledge. The default is NULL, which means the "library
 #'  size" is calculated based on the data. If a vector is provided, the names
@@ -246,30 +245,34 @@ create_basis_one <- function(x , ct.sub = NULL, ct.varname, sample,
   }else{
     ct.sub <- ct.sub[!is.na(ct.sub)]
   }
-
+  # As text, since a factor would select the columns below by its codes
+  ct.sub <- as.character(ct.sub)
 
   x.sub <- x[,x@phenoData@data[,ct.varname] %in% ct.sub]
-  # qc: remove non-zero genes
+  # qc: remove the genes that are zero in all the cells
   x.sub <- x.sub[rowSums(Biobase::exprs(x.sub)) > 0,]
 
   # Calculate sample mean & sample variance matrix: genes by cell types
   countmat <- Biobase::exprs(x.sub)
 
   ct.id <- x.sub@phenoData@data[,ct.varname]
-  sample.id <- x.sub@phenoData@data[,sample]
+  if (is.null(sample)){
+    sample.id <- rep('all', ncol(x.sub))
+  }else{
+    sample.id <- x.sub@phenoData@data[,sample]
+  }
   ct_sample.id <- paste(ct.id,sample.id, sep = '%')
 
   mean.mat <- sapply(unique(ct_sample.id), function(id){
-    y = as.matrix(countmat[, ct_sample.id %in% id])
-    apply(y,1,sum, na.rm = TRUE)/sum(y)
+    y = countmat[, ct_sample.id %in% id, drop = FALSE]
+    Matrix::rowSums(y, na.rm = TRUE)/sum(y)
   })
   mean.id <- do.call('rbind',strsplit(unique(ct_sample.id), split = '%'))
 
   # By subj, then take avg
   sum.mat2 <- sapply(unique(sample.id), function(sid) {
     sapply(unique(ct.id), function(id) {
-      y = as.matrix(countmat[, ct.id %in% id & sample.id %in%
-                               sid])
+      y = countmat[, ct.id %in% id & sample.id %in% sid, drop = FALSE]
       if (ncol(y)>0){
         out = sum(y)/ncol(y)
       } else {
@@ -278,8 +281,10 @@ create_basis_one <- function(x , ct.sub = NULL, ct.varname, sample,
       return(out)
     })
   })
-  rownames(sum.mat2) <- unique(ct.id)
-  colnames(sum.mat2) <- unique(sample.id)
+  # With one cell type sapply returns a vector instead of a matrix
+  sum.mat2 <- matrix(sum.mat2, nrow = length(unique(ct.id)),
+                     dimnames = list(as.character(unique(ct.id)),
+                                     unique(sample.id)))
 
   if (is.null(ct.cell.size)){
     sum.mat <- rowMeans(sum.mat2, na.rm = T)
@@ -295,12 +300,12 @@ create_basis_one <- function(x , ct.sub = NULL, ct.varname, sample,
     z <- sum.mat[mean.id[,1]]
     mean.mat.z <- t(t(mean.mat)*z)
     y = as.matrix(mean.mat.z[,mean.id[,1] %in% id])
-    apply(y,1, mean, na.rm = TRUE)
+    rowMeans(y, na.rm = TRUE)
   })
 
   # weighted basis matrix
   my.max <- function(x, ...) {
-    y <- apply(x, 1, max, na.rm = TRUE)
+    y <- MatrixGenerics::rowMaxs(x, na.rm = TRUE)
     if (stats::median(y, na.rm = T) == 0){
       outx = y
     }else{
@@ -314,7 +319,7 @@ create_basis_one <- function(x , ct.sub = NULL, ct.varname, sample,
       y = countmat[, ct.id %in% id & sample.id %in% sid,
                    drop = FALSE]
       if (ncol(y)>0){
-        out = apply(y, 1, stats::var, na.rm = T)
+        out = MatrixGenerics::rowVars(y, na.rm = TRUE)
       } else {
         out = rep(0, nrow(y))
       }
@@ -340,24 +345,25 @@ create_basis_one <- function(x , ct.sub = NULL, ct.varname, sample,
   }
 
   mean.mat.mvw <- sapply(unique(ct_sample.id), function(id){
-    y = as.matrix(countmat[, ct_sample.id %in% id])
-    yy = sweep(y, 1, sqrt(var.adj.q), '/')
-    apply(yy,1,sum, na.rm = TRUE)/sum(yy)
+    y = countmat[, ct_sample.id %in% id, drop = FALSE]
+    yy = Matrix::rowSums(y, na.rm = TRUE)/sqrt(var.adj.q[, 1])
+    yy[is.nan(yy)] <- 0
+    yy/sum(yy)
   })
 
   basis.mvw <- sapply(unique(mean.id[,1]), function(id){
     z <- sum.mat[mean.id[,1]]
     mean.mat.z <- t(t(mean.mat.mvw)*z)
     y = as.matrix(mean.mat.z[,mean.id[,1] %in% id])
-    apply(y,1,mean, na.rm = TRUE)
+    rowMeans(y, na.rm = TRUE)
   })
 
   # reorder columns
-  basis.mvw <- basis.mvw[,ct.sub]
+  basis.mvw <- basis.mvw[, ct.sub, drop = FALSE]
 
   # In the one subject case, no variance is calculated.
   sigma <- NULL
-  basis <- basis[, ct.sub]
+  basis <- basis[, ct.sub, drop = FALSE]
   sum.mat <- sum.mat[ct.sub]
 
   return(list(basis = basis, sum.mat = sum.mat,
@@ -378,12 +384,16 @@ create_basis_one <- function(x , ct.sub = NULL, ct.varname, sample,
 #'  reference matrix. This parameter is optional, with the default being NULL.
 #' @param ct.varname A string that indicates the variable name for 'cell types'
 #'  in the 'x' dataset.
-#' @param sample A string that indicates the variable name for subject/samples
-#'  in the 'x' dataset.
+#' @param sample A string with the variable of x that has the sample
+#'  (subject) of each cell, or NULL if there is none.
 #' @param ct.cell.size A vector of cell size factors corresponding to the
 #'  ct.sub according to prior knowledge. The default is NULL, which means the
 #'  "library size" is calculated based on the data. If a vector is provided,
 #'  the names of the vector (names(ct.cell.size)) should not be NULL.
+#' @param reference_type The matrix to return as basis: 'basis.mvw'
+#'  (default) divides each gene by its maximal variance between cell types
+#'  before building the profiles, as SCDC does, and 'basis' does not. Only
+#'  the second one keeps the scale of the genes of the bulk data.
 #' @param verbose A boolean flag for controlling the amount of information
 #'  printed during the execution of the function. Default is FALSE.
 #'
@@ -418,7 +428,9 @@ decoflex_build_cell_reference <- function(x, ct.sub = NULL, ct.varname,
 
   if(verbose){
     message('Number of cells for the level: ')
+  }
 
+  if(verbose && !is.null(sample)){
     # For each sample I calculate the number of cells presents
     for (counter in unique(x[[sample]])) {
       print(paste0('sample: ', counter))
@@ -516,9 +528,10 @@ decoflex_build_cell_reference <- function(x, ct.sub = NULL, ct.varname,
 #'  as the basis for the construction of the Pseudo bulk samples.
 #' @param ct.varname A string that indicates the variable name for 'cell types'
 #'  in the 'eset' dataset.
-#' @param sample A string that indicates the variable name for subject/samples
-#'  in the 'eset' dataset.
-#' @param disease A string indicating the health condition of subjects.
+#' @param sample A string with the variable of eset that has the sample
+#'  (subject) of each cell.
+#' @param disease A string with the variable of eset that has the condition
+#'  of each sample, or NULL (default).
 #' @param ct.sub A vector of cell types that are selected to construct Pseudo
 #'  bulk samples. This parameter is optional, with the default being NULL. If
 #'  NULL, then all cell types are used.
@@ -560,14 +573,15 @@ generateBulk_allcells <- function(eset, ct.varname, sample, disease = NULL,
 
   # expression
   pseudo.exprs <- sapply(unique(sample.id), function(sid){
-    y <- Biobase::exprs(eset)[, sample.id %in% sid]
+    y <- Biobase::exprs(eset)[, sample.id %in% sid, drop = FALSE]
     Matrix::rowSums(y, na.rm = T)
   })
   colnames(pseudo.exprs) <- unique(sample.id)
   # true proportion: sample by cell types
   ncount <- table(sample.id, cluster.id)
   true.prop <- ncount / Matrix::rowSums(ncount, na.rm = T)
-  true.prop <- true.prop[stats::complete.cases(true.prop),]
+  # Same order of samples as in the pseudo bulk
+  true.prop <- true.prop[colnames(pseudo.exprs), , drop = FALSE]
 
   # eset for pseudo bulk sample
   if (is.null(disease)){
@@ -619,6 +633,12 @@ getESET <- function (exprs, fdata, pdata)
   exprs <- Matrix::Matrix(exprs, sparse = TRUE)
   rownames(pdata) <- colnames(exprs)
   rownames(fdata) <- rownames(exprs)
-  eset <- Biobase::ExpressionSet(exprs, Biobase::AnnotatedDataFrame(pdata),
-                                 Biobase::AnnotatedDataFrame(fdata))
+  # ExpressionSet() only takes dense matrices directly, so a sparse one goes in
+  # as assayData. protocolData is given because its default also needs a dense
+  # matrix.
+  eset <- Biobase::ExpressionSet(
+    Biobase::assayDataNew(exprs = exprs),
+    phenoData = Biobase::AnnotatedDataFrame(pdata),
+    featureData = Biobase::AnnotatedDataFrame(fdata),
+    protocolData = Biobase::AnnotatedDataFrame(pdata[, 0, drop = FALSE]))
 }

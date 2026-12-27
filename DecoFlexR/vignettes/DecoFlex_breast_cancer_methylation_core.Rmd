@@ -57,7 +57,7 @@ This tutorial will cover the following content:
 
 # 1. Installation and setup
 
-Firstly, to utilize sparse matrices in R, we need to install two modified libraries: [Biobase](https://github.com/Bioconductor/Biobase) and [xbioc](https://github.com/renozao/xbioc). Subsequently, we will be incorporating an enhanced version of the [SCDC](https://meichendong.github.io/SCDC/articles/SCDC.html) library, which has undergone revisions to support sparse matrices, facilitate parallel processing, enable dynamic threshold for marker selection, among other advancements. Lastly, the necessary general libraries required for the entire pipeline execution will be imported.
+Firstly, we need to install [Biobase](https://bioconductor.org/packages/Biobase), which holds the expression data. Subsequently, we will be incorporating an enhanced version of the [SCDC](https://meichendong.github.io/SCDC/articles/SCDC.html) library, which has undergone revisions to support sparse matrices, facilitate parallel processing, enable dynamic threshold for marker selection, among other advancements. Lastly, the necessary general libraries required for the entire pipeline execution will be imported.
 ```{r importing_libraries, include=FALSE}
 source("scripts/util_custom.R", local = knitr::knit_global())
 
@@ -65,20 +65,12 @@ if (!require("devtools")) {
   install.packages("devtools")
 }
 
-#Check Biobase modified installation
+#Check Biobase installation
 if("Biobase" %in% rownames(installed.packages())){
   library(Biobase)
 }else{
-  devtools::install_github( repo = "crhisto/Biobase" )
+  BiocManager::install("Biobase")
   library(Biobase)
-}
-
-#Check xbioc modified installation
-if("xbioc" %in% rownames(installed.packages())){
-  library(xbioc)
-}else{
-  devtools::install_github( repo = "crhisto/xbioc" )
-  library(xbioc)
 }
 
 if("FDb.InfiniumMethylation.hg19" %in% rownames(installed.packages())){
@@ -354,6 +346,7 @@ start_time <- Sys.time()
 
 # Running the deconvolution
 grid_search_deco.fixed.w.alpha.list.beta_zero.tumors <- run_grid_search(
+  model_type = 'core_methylation',
   bulk_data_methylation = data.frame(meth_mixtures[markers_ovr, 1:200]),
   bulk_data_expression = data.frame(gene_exp_mixtures[, 1:200]),
   data_expression_auxiliary = NULL,
@@ -503,6 +496,7 @@ alpha_values.list <- c(0.0, 0.00001, 0.0001, 0.001, 0.01, 0.1, 0.5, 1, 10, 50, 1
 start_time <- Sys.time()
 
 grid_search_deco.fixed.w.alpha.list.beta_zero.normal <- run_grid_search(
+  model_type = 'core_methylation',
   bulk_data_methylation = data.frame(meth_mixtures[markers_ovr, 201:300]),
   bulk_data_expression = data.frame(gene_exp_mixtures[, 201:300]),
   data_expression_auxiliary = NULL,
@@ -831,7 +825,7 @@ cor(model.tumors.nmf$w[,"Immune"], model.normal.nmf$w[,"Immune"])
 
 ```
 
-```{r decoflex.gridsearch.normal.vs.tumor, fig.width=11, fig.height=4}
+```{r decoflex.gridsearch.normal.vs.tumor.plots, fig.width=11, fig.height=4}
 
 par(mfrow=c(1,3))
 plot(model.tumors.nmf$a[,"Epithelial"],
@@ -873,6 +867,7 @@ alpha_values.list <- c(0.0, 0.00001, 0.0001, 0.001, 0.01, 0.1, 1)
 start_time <- Sys.time()
 
 grid_search_deco.fixed.w.a.alpha.list.tumors.normal <- run_grid_search(
+  model_type = 'core_methylation',
   bulk_data_methylation = data.frame(meth_mixtures[markers_ovr,]),
   bulk_data_expression = data.frame(gene_exp_mixtures[,]),
   data_expression_auxiliary = NULL,
@@ -1098,6 +1093,7 @@ beta_values.list <-  c(0.0, 0.00001, 0.0001, 0.001, 0.01, 0.1, 1)
 start_time <- Sys.time()
 
 grid_search_deco.fixed.w.a.h.alpha.list.tumors.normal <- run_grid_search(
+  model_type = 'core_methylation',
   bulk_data_methylation = data.frame(meth_mixtures[markers_ovr,]),
   bulk_data_expression = data.frame(gene_exp_mixtures[,]),
   data_expression_auxiliary = data.frame(expression_bulk_samples.auxiliary.score[,]),
@@ -1148,6 +1144,7 @@ beta_values.list <- c(0.0, 0.0001, 0.001, 0.01, 0.1)
 start_time <- Sys.time()
 
 grid_search_deco.fixed.w.alpha.list.beta.list.normal <- run_grid_search(
+  model_type = 'core_methylation',
   bulk_data_methylation = data.frame(meth_mixtures[markers_ovr, 201:300]),
   bulk_data_expression = data.frame(gene_exp_mixtures[, 201:300]),
   data_expression_auxiliary = data.frame(expression_bulk_samples.auxiliary[, 201:300]),
@@ -1220,6 +1217,7 @@ beta_values.list <- c(0.0, 0.0001, 0.001, 0.01, 0.1)
 start_time <- Sys.time()
 
 grid_search_deco.fixed.w.alpha.list.beta.list.tumors <- run_grid_search(
+  model_type = 'core_methylation',
   bulk_data_methylation = data.frame(meth_mixtures[markers_ovr, 1:200]),
   bulk_data_expression = data.frame(gene_exp_mixtures[, 1:200]),
   data_expression_auxiliary = data.frame(expression_bulk_samples.auxiliary[, 1:200]),

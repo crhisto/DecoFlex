@@ -7,26 +7,16 @@
 load_libraries()
 }
 \value{
-A message indicating whether or not the NMMFlex library was
-successfully loaded.
+No return value. It shows a message if NMMFlex was loaded, and stops
+with an error if not.
 }
 \description{
-This function is designed to load the NMMFlex library, a Python package.
-The function uses the \code{reticulate} package to facilitate interoperability
-between R and Python, allowing the use of Python scripts within the R
-environment. NMMFlex needs to be located at the specific path on your local
-machine for this function to work.
+Installs the Python package NMMFlex from its GitHub repository in the active
+Python environment, and loads it.
 }
 \details{
-This function first attempts to install the Python package from a local
-directory using \code{reticulate::py_install}. It then tries to import the
-package. If the import is successful, it confirms that the package is
-installed and loaded. If not, it throws an error message. Make sure to
-adjust the path to the location of the NMMFlex package on your machine.
-}
-\note{
-Ensure that the Python package is located at the provided path on your
-machine before using this function.
+Select the environment first, for example with \code{reticulate::use_condaenv()}.
+The installation needs git and an internet connection.
 }
 \seealso{
 \code{\link{reticulate}}

@@ -9,32 +9,36 @@ run_standard_deconvolution(
   references_w,
   markers = NULL,
   max_iterations = 10000,
+  delta_threshold = 1e-10,
   verbose = FALSE
 )
 }
 \arguments{
-\item{bulk_data_x}{A numeric vector, matrix, or data frame representing the
-bulk data for the deconvolution.}
+\item{bulk_data_x}{A matrix, sparse matrix or data frame with the bulk
+data: genes in rows and samples in columns.}
 
-\item{references_w}{A numeric vector, matrix, or data frame representing the
-references for the deconvolution.}
+\item{references_w}{A matrix or data frame with the reference: genes in
+rows and cell types in columns. It must have the same scale as the bulk
+data.}
 
-\item{markers}{A numeric vector or NULL. Represents the markers to be used
-in the deconvolution. By default, this is set to NULL.}
+\item{markers}{A vector with the genes to use, or NULL (default) to use
+all the genes that are in both matrices.}
 
 \item{max_iterations}{A positive integer. Represents the maximum number of
 iterations for the deconvolution process. By default, this is set to 10000.}
+
+\item{delta_threshold}{The convergence threshold for stopping the
+deconvolution iterations.}
 
 \item{verbose}{A boolean. If TRUE, the function will print additional details
 during the execution. By default, this is set to FALSE.}
 }
 \value{
-A list containing the results of the deconvolution. This might
-include the estimated sources and the final weights depending on the
-implementation of MMNF library in python.
+A list with the results, described in \code{\link[=trans_mult_deco_to_R]{trans_mult_deco_to_R()}}. The
+proportions are in h, with cell types in rows and samples in columns.
 }
 \description{
-This function is a wrapper for the MMNF library in python that
+This function is a wrapper for the NMMFlex library in python that
 is used for running a standard deconvolution process. This involves
 estimating the source distribution in a mixture model given some observed
 data.

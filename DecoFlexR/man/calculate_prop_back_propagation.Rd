@@ -11,11 +11,12 @@ calculate_prop_back_propagation(
 )
 }
 \arguments{
-\item{top_proportions}{A numeric or matrix of proportions representing higher
-level clustering.}
+\item{top_proportions}{The proportions of the group of the level above: a
+data frame with one row and a column for each sample, or a numeric
+vector in the same order as the columns of level_proportions.}
 
-\item{level_proportions}{A numeric or matrix of proportions representing more
-detailed clustering.}
+\item{level_proportions}{A matrix or data frame with the proportions
+inside that group: cell types or groups in rows and samples in columns.}
 
 \item{verbose}{A logical value indicating whether to print detailed output
 during execution. Default is FALSE.}
@@ -31,9 +32,8 @@ deconvolution.
 }
 \details{
 The function applies a specific calculation depending on whether
-\code{top_proportions} is numeric or a matrix. If it's numeric, it simply
-multiplies \code{level_proportions} by \code{top_proportions}.
-If it's a matrix, it applies a sweep operation to multiply each column of
-\code{level_proportions} by the corresponding column in \code{top_proportions}. The
+\code{top_proportions} is numeric or a data frame. In both cases each column of
+\code{level_proportions} is multiplied by the proportion of its sample. For a data
+frame the samples are matched by name, and for a numeric vector by order. The
 resulting proportions should sum up to the same values as \code{top_proportions}.
 }

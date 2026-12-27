@@ -198,7 +198,7 @@ create_dataframe_results_multiple_deconvolutions <- function(grid_info,
 #' the specified main parameter.
 #'
 #' @import ggplot2
-#' @import_from ggplot2 .data
+#' @importFrom ggplot2 .data
 #'
 #'
 #' @export
@@ -217,8 +217,8 @@ performance_plot_multiple_deconvolutions <- function(performance_df,
     ggplot2::geom_line(ggplot2::aes(y = log(.data$delta_divergence_value),
                   color = 'delta_divergence')) +
     ggplot2::scale_color_manual(name = "Metric",
-                       values=c("blue", "green"),
-                       labels = c("divergence", "delta_divergence")) +
+                       values=c("divergence"="blue",
+                                "delta_divergence"="green")) +
     ggplot2::ylab('log(metric)') +
     ggplot2::theme_bw() +
     ggplot2::ggtitle(paste0(main_parameter,
@@ -286,12 +286,14 @@ plot_heatmap_alpha_beta <- function(
 #' @param grid_search_result A list containing the results of a grid search.
 #'  Each element of the list should represent one model and include the alpha
 #'  and beta parameters for that model.
-#' @param alpha Numeric, the alpha parameter of the model to be returned.
-#' @param beta Numeric, the beta parameter of the model to be returned.
+#' @param alpha Numeric, the alpha parameter of the model to be returned. If
+#'  NULL (default), it is not compared.
+#' @param beta Numeric, the beta parameter of the model to be returned. If
+#'  NULL (default), it is not compared.
 #'
 #' @details
-#' The function iterates through the 'grid_search_result' list until it finds a
-#' model that matches the provided alpha and beta parameters.
+#' The function iterates through the 'grid_search_result' list until it finds
+#' the first model that matches the provided alpha and beta parameters.
 #' If a matching model is found, the function returns the model; otherwise, it
 #' returns NULL.
 #'
@@ -309,7 +311,8 @@ choose_model_from_grid_search_object <- function(grid_search_result,
     print(paste0('Model: ',i, '') )
     object_deco <- grid_search_result[[i]]
 
-    if(object_deco$alpha==alpha && object_deco$beta==beta){
+    if((is.null(alpha) || object_deco$alpha==alpha) &&
+       (is.null(beta) || object_deco$beta==beta)){
       return_object <- object_deco
       break
     }
@@ -322,22 +325,17 @@ choose_model_from_grid_search_object <- function(grid_search_result,
 #' This function saves a given plot object as a PDF file to a specific path.
 #'
 #' @param plot_object The plot object to be saved.
-#' @param file_name String, the name of the file to save the plot as. It should
-#'  not include the path or file extension.
-#' @param width.parameter Numeric, the width of the output PDF in inches.
-#'  Optional, default is NULL.
-#' @param height.parameter Numeric, the height of the output PDF in inches.
-#'  Optional, default is NULL.
-#' @param path String, the directory where the PDF should be saved. Optional,
-#'  default is '/mnt_volumen/GIT_REPOSITORIES/MTF/results/'.
+#' @param file_name String, the name of the file, with its extension.
+#' @param width.parameter Numeric, the width of the PDF in inches. Default
+#'  is NULL, 7 inches.
+#' @param height.parameter Numeric, the height of the PDF in inches. Default
+#'  is NULL, 7 inches.
+#' @param path String, the directory where the PDF is saved. Default is
+#'  NULL, the current working directory.
 #'
 #' @details
-#' The function first checks whether a path was provided. If not, it uses a
-#' default path. Then, it opens a new PDF device, prints the 'plot_object' to
-#' this device, and then closes the device, which saves the plot to the
-#' specified file. The 'width.parameter' and 'height.parameter' arguments allow
-#' for control over the dimensions of the output PDF. If these are not provided,
-#' the PDF is created with the default dimensions.
+#' The function opens a new PDF device, prints the 'plot_object' to this device,
+#' and then closes the device, which saves the plot to the specified file.
 #'
 #' @return
 #' The function is used for its side effects of creating a PDF file and does not
@@ -349,18 +347,10 @@ choose_model_from_grid_search_object <- function(grid_search_result,
 save_plot_as_pdf <- function(plot_object, file_name, width.parameter = NULL,
                              height.parameter = NULL, path = NULL){
 
-  # Assign the default path if is null.
-  if(is.null(path)){
-    path <- '/mnt_volumen/GIT_REPOSITORIES/MTF/results/'
-  }
-
-  if(is.null(width.parameter) && is.null(height.parameter)){
-    grDevices::pdf(file = paste0(path, file_name))
-  }else{
-    grDevices::pdf(file = paste0(path, file_name),
-        width = width.parameter,
-        height = height.parameter)
-  }
+  grDevices::pdf(
+    file = if(is.null(path)) file_name else file.path(path, file_name),
+    width = if(is.null(width.parameter)) 7 else width.parameter,
+    height = if(is.null(height.parameter)) 7 else height.parameter)
 
   print(plot_object)
   grDevices::dev.off()
@@ -373,10 +363,10 @@ save_plot_as_pdf <- function(plot_object, file_name, width.parameter = NULL,
 #'
 #' @param grid_search_result A list object that contains the results of a grid
 #'  search.
-#' @param alpha Numeric, the alpha value to filter the models to plot. Optional,
-#'  default is NULL.
-#' @param beta Numeric, the beta value to filter the models to plot. Optional,
-#'  default is NULL.
+#' @param alpha Numeric, only the models with this alpha are plotted and
+#'  saved. Default is NULL, any alpha.
+#' @param beta Numeric, only the models with this beta are plotted and
+#'  saved. Default is NULL, any beta.
 #' @param plot_type Character, specifies the type of plot to produce. Options
 #'  are 'summary' (default) or other types supported by the underlying plotting
 #'  function.
@@ -384,8 +374,8 @@ save_plot_as_pdf <- function(plot_object, file_name, width.parameter = NULL,
 #'  Optional, default is FALSE.
 #' @param save.pdf Logical, whether to save the plot as a PDF. Optional, default
 #'  is FALSE.
-#' @param path.pdf String, the path where to save the PDF file if 'save.pdf' is
-#'  TRUE. Optional, default is NULL.
+#' @param path.pdf String, the directory where the PDF files are saved if
+#'  save.pdf is TRUE. Default is NULL, the current working directory.
 #'
 #' @details
 #' The function iterates over each model in the grid search result. For each
@@ -408,6 +398,11 @@ plot_performance_for_each_model <- function(grid_search_result, alpha=NULL,
   for(i in 1:length(grid_search_result)){
     object_deco <- grid_search_result[[i]]
 
+    if((!is.null(alpha) && object_deco$alpha!=alpha) ||
+       (!is.null(beta) && object_deco$beta!=beta)){
+      next
+    }
+
     if(plot_type == 'summary'){
       plot_deco <- plot_deconvolution_performance(
         object_deco$running_info,
@@ -427,16 +422,15 @@ plot_performance_for_each_model <- function(grid_search_result, alpha=NULL,
         scale_parameters = scale_parameters)
     }
 
-    if(is.null(alpha) && is.null(beta)){
-      print(plot_deco)
-    }else if(object_deco$alpha==alpha && object_deco$beta==beta){
+    # The detailed plot is already printed by its own function
+    if(plot_type == 'summary'){
       print(plot_deco)
     }
 
     if(save.pdf){
       scaled <- '_scaled'
       if(!scale_parameters)
-        scaled <- 'no_scaled'
+        scaled <- '_no_scaled'
 
       save_plot_as_pdf(plot_deco, paste0(plot_type,
                                          scaled,
@@ -487,7 +481,7 @@ plot_performance_for_each_model <- function(grid_search_result, alpha=NULL,
 #' @return
 #' A ggplot2 object representing the plot.
 #'
-#' @import ggplot2 tidyverse ggforce
+#' @import ggplot2
 #' @importFrom ggplot2 .data
 #'
 #'
@@ -702,8 +696,9 @@ order_simple_vector <- function(vector, start = 5, verbose = FALSE){
 #' on given results. For more information, check:
 #' https://www.cyclismo.org/tutorial/R/pValues.html
 #'
-#' @param results.prop DataFrame, the results that will be used to perform the
-#'  t-tests.
+#' @param results.prop A matrix or data frame with the proportions: cell
+#'  types in rows and samples in columns. The samples must be called wt_1,
+#'  wt_2, wt_3, ko_1, ko_2 and ko_3.
 #'
 #' @details
 #' The function takes a DataFrame of results and transposes it. Then for each

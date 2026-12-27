@@ -26,17 +26,17 @@ hierachy_selection_plus_deconvolution(
 )
 }
 \arguments{
-\item{single_cell_data_exp}{A data frame or matrix containing single-cell
-expression data.}
+\item{single_cell_data_exp}{An ExpressionSet with the single cell data:
+genes in rows and cells in columns. See getESET() to create it.}
 
-\item{var_cell_type}{A vector or factor indicating the cell type for each
-cell.}
+\item{var_cell_type}{A string with the variable of single_cell_data_exp
+that has the cell type of each cell.}
 
 \item{subset_celltypes}{A vector of cell types to subset for the analysis.
 Default is NULL, implying all cell types are used.}
 
-\item{var_sample}{A vector or factor indicating the sample source for each
-cell.}
+\item{var_sample}{A string with the variable of single_cell_data_exp that
+has the sample (subject) of each cell.}
 
 \item{number_clusters_one_celltype}{An integer specifying the number of
 clusters for each cell type. Default is 1.}
@@ -65,8 +65,8 @@ delete markers shared at level of the hierarchy. Default is FALSE.}
 \item{delete_shared_internal_markers}{A logical value indicating whether to
 delete markers shared internally. Default is FALSE.}
 
-\item{filter_markers}{A vector specifying which markers to filter. Default
-is NULL.}
+\item{filter_markers}{A vector of genes that must not be used as markers.
+Default is NULL.}
 
 \item{param.logfc.threshold}{A numeric value indicating the log-fold-change
 threshold for marker selection. Default is 2.0.}

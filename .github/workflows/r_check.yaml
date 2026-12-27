@@ -2,7 +2,7 @@
 # Need help debugging build failures? Start at https://github.com/r-lib/actions#where-to-find-help
 on:
   push:
-    branches: [main, master]
+    branches: ['**']
   pull_request:
     branches: [main, master]
 
@@ -18,7 +18,17 @@ jobs:
       - name: Installing texi2dvi for pdf creation
         run: sudo apt-get install -y texinfo texlive-fonts-extra texlive-base texlive-latex-recommended texlive-science texlive-latex-extra texlive-extra-utils
 
-      - uses: actions/checkout@v3
+      - uses: actions/checkout@v6
+
+      - uses: actions/setup-python@v6
+        with:
+          python-version: '3.11'
+
+      # Without it the tests of the deconvolution are skipped.
+      - name: Install NMMFlex
+        run: |
+          pip install 'NMMFlex @ git+https://github.com/crhisto/NMMFlex.git@7852dc6155a613866a331392b7dda6247214bbc9#subdirectory=NMMFlexPy'
+          echo "RETICULATE_PYTHON=$(which python)" >> "$GITHUB_ENV"
 
       - uses: r-lib/actions/setup-r@v2
         with:
@@ -35,3 +45,10 @@ jobs:
           args: 'c("--ignore-vignettes", "--as-cran")'
           build_args: 'c("--no-build-vignettes", "--no-manual")'
           working-directory: DecoFlexR/
+
+      # The other versions must give these results too.
+      - name: Compare the results with the reference cases
+        run: |
+          R CMD INSTALL ../DecoFlexR
+          Rscript generate.R --check
+        working-directory: reference_cases

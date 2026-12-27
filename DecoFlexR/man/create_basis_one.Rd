@@ -23,8 +23,8 @@ matrix. This parameter is optional, with the default being NULL.}
 \item{ct.varname}{A string that indicates the variable name for 'cell types'
 in the 'x' dataset.}
 
-\item{sample}{A string that indicates the variable name for subject/samples
-in the 'x' dataset.}
+\item{sample}{A string with the variable of x that has the sample
+(subject) of each cell, or NULL if there is none.}
 
 \item{ct.cell.size}{A vector of cell size factors corresponding to the ct.sub
 according to prior knowledge. The default is NULL, which means the "library

@@ -25,17 +25,17 @@ calculate_best_cluster_global(
 )
 }
 \arguments{
-\item{single_cell_data_exp}{A data frame or matrix containing single-cell
-expression data.}
+\item{single_cell_data_exp}{An ExpressionSet with the single cell data:
+genes in rows and cells in columns. See getESET() to create it.}
 
-\item{var_cell_type}{A vector or factor indicating the cell type for each
-cell.}
+\item{var_cell_type}{A string with the variable of single_cell_data_exp
+that has the cell type of each cell.}
 
 \item{subset_celltypes}{A vector of cell types to subset for the analysis.
 Default is NULL, implying all cell types are used.}
 
-\item{var_sample}{A vector or factor indicating the sample source for each
-cell.}
+\item{var_sample}{A string with the variable of single_cell_data_exp that
+has the sample (subject) of each cell.}
 
 \item{use_min_cor_strategy}{A logical value indicating whether to use the
 minimum correlation strategy. Default is TRUE.}
