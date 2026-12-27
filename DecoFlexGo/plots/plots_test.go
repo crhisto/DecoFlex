@@ -1,6 +1,7 @@
 package plots
 
 import (
+	"fmt"
 	"os"
 	"path/filepath"
 	"slices"
@@ -22,12 +23,17 @@ func save(t *testing.T, p *plot.Plot, err error, name string, texts ...string) {
 	if err != nil {
 		t.Fatal(err)
 	}
+	saveSize(t, p, 12, 10, name, texts...)
+}
+
+func saveSize(t *testing.T, p *plot.Plot, width, height vg.Length, name string, texts ...string) {
+	t.Helper()
 	to := os.Getenv("DECOFLEX_PLOTS")
 	if to == "" {
 		to = t.TempDir()
 	}
 	for _, extension := range []string{".svg", ".png"} {
-		if err := p.Save(12*vg.Centimeter, 10*vg.Centimeter, filepath.Join(to, name+extension)); err != nil {
+		if err := p.Save(width*vg.Centimeter, height*vg.Centimeter, filepath.Join(to, name+extension)); err != nil {
 			t.Fatal(err)
 		}
 	}
@@ -69,9 +75,9 @@ func TestPlots(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	p, err = Convergence(level.History)
+	p, err = Convergence(level.History, ConvergenceOptions{})
 	save(t, p, err, "convergence", "Total", "Change")
-	if _, err := Convergence(nil); err == nil {
+	if _, err := Convergence(nil, ConvergenceOptions{}); err == nil {
 		t.Error("an empty history was drawn")
 	}
 
@@ -93,10 +99,77 @@ func TestPlots(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	p, err = GridSearch(results)
-	save(t, p, err, "grid", "alpha", "beta", "0.5")
-	p, err = Convergence(results[len(results)-1].History)
+	p, err = GridSearch(results, "")
+	save(t, p, err, "grid", "alpha", "beta", "0.5", "Divergence")
+	p, err = GridSearch(results, Change)
+	save(t, p, err, "grid_change", "Change", fmt.Sprintf("%.3g", results[1].Delta))
+	p, err = GridSearch(results[:3], "")
+	save(t, p, err, "grid_line", "Divergence", "Change", "772481.4", "772481.38")
+	p, err = GridSearch(results[:3], Change)
+	save(t, p, err, "grid_line_change", "beta", "Change")
+	if _, err := GridSearch(results, "delta"); err == nil {
+		t.Error("a value that does not exist was drawn")
+	}
+
+	last := results[len(results)-1]
+	p, err = Convergence(last.History, ConvergenceOptions{})
 	save(t, p, err, "convergence_all", "X", "Y", "Z", "Total", "Change")
-	p, err = GridSearch(results[:3])
-	save(t, p, err, "grid_line", "Divergence")
+	p, err = Convergence(last.History, ConvergenceOptions{Zoom: [2]int{10, 20}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	saveSize(t, p, 12, 20, "convergence_zoom", "Total", "Iteration", "15")
+	p, err = Convergence(last.History, ConvergenceOptions{Lines: []string{"X", "Z"}, Scale: true, Beta: 0.5})
+	save(t, p, err, "convergence_scaled", "X", "Z")
+	for _, opts := range []ConvergenceOptions{{Lines: []string{"W"}}, {Zoom: [2]int{60, 70}}, {Lines: []string{"Y"}, Scale: true}} {
+		if _, err := Convergence(last.History, opts); err == nil {
+			t.Errorf("%v was drawn", opts)
+		}
+	}
+	to := t.TempDir()
+	if err := SaveConvergence(results[:3], to, ConvergenceOptions{Scale: true}); err != nil {
+		t.Fatal(err)
+	}
+	files, err := filepath.Glob(filepath.Join(to, "convergence_alpha_0_beta_*.pdf"))
+	if err != nil || len(files) != 3 {
+		t.Errorf("got the files %q, %v", files, err)
+	}
+}
+
+func TestDiscovery(t *testing.T) {
+	c, err := decoflex.ReadCells(folder+"counts.mtx", folder+"genes.txt", folder+"cells.tsv", "type", "sample")
+	if err != nil {
+		t.Fatal(err)
+	}
+	opts := decoflex.DefaultDiscoverOptions()
+	opts.LogFCThreshold = 1
+	tree, err := decoflex.Discover(c, nil, opts)
+	if err != nil {
+		t.Fatal(err)
+	}
+	plots, err := Discovery(tree)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(plots) != 3 {
+		t.Errorf("got %d plots of %v", len(plots), tree)
+	}
+	for i, p := range plots {
+		saveSize(t, p, 32, 10, fmt.Sprint("discovery_", i), "Cut in 2 groups", "Cell types", "Groups")
+	}
+	saveSize(t, plots[0], 32, 10, "discovery_0", "B2 and 3 more", "A2+A3+X1")
+	if _, err := Discovery(decoflex.NewNode([]string{"A", "B"})); err == nil {
+		t.Error("a tree that was not discovered was drawn")
+	}
+}
+
+func TestSimilarProfiles(t *testing.T) {
+	for _, types := range [][]string{{"A"}, {"A", "B"}} {
+		reference := decoflex.NewTable([]string{"g1", "g2", "g3"}, types)
+		for i := range reference.Data {
+			reference.Data[i] = float64(i / len(types))
+		}
+		p, err := Correlations(reference)
+		save(t, p, err, fmt.Sprint("similar_", len(types)), "A", "1.00")
+	}
 }

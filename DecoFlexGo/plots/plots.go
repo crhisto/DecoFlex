@@ -5,9 +5,12 @@
 package plots
 
 import (
+	"cmp"
+	"errors"
 	"fmt"
 	"image/color"
 	"math"
+	"path/filepath"
 	"slices"
 	"strconv"
 
@@ -31,34 +34,31 @@ var (
 )
 
 // Dendrogram draws the clustering of the cell types of a reference, the one that
-// decoflex.Discover cuts. If k is not 0, a line shows where it is cut in k groups.
+// decoflex.Discover cuts. If k is not 0, a line shows where it is cut in k groups, and
+// each group is in a box.
 func Dendrogram(reference *decoflex.Table, k int, distance decoflex.Distance, method decoflex.LinkageMethod) (*plot.Plot, error) {
 	merges, err := decoflex.Linkage(reference, distance, method)
 	if err != nil {
 		return nil, err
 	}
-	n := len(reference.Cols)
+	return dendrogram(reference.Cols, merges, k)
+}
+
+func dendrogram(columns []string, merges []decoflex.Merge, k int) (*plot.Plot, error) {
+	n := len(columns)
 	if k != 0 && (k < 2 || k > n) {
 		return nil, fmt.Errorf("plots: %d cell types can not be cut in %d groups", n, k)
 	}
-	leaves := make([][]int, n)
-	for i := range leaves {
-		leaves[i] = []int{i}
-	}
-	for _, m := range merges {
-		leaves[m.A] = append(leaves[m.A], leaves[m.B]...)
-	}
-	x, height, names := make([]float64, n), make([]float64, n), make([]string, n)
-	for at, column := range leaves[0] {
-		x[column], names[at] = float64(at), reference.Cols[column]
+	order, lines, sizes := branches(merges, k)
+	names := make([]string, n)
+	for at, column := range order {
+		names[at] = columns[column]
 	}
 	p := newPlot("", "Distance")
-	for _, m := range merges {
-		if err := addLine(p, "", blue, false, plotter.XYs{{X: x[m.A], Y: height[m.A]},
-			{X: x[m.A], Y: m.Height}, {X: x[m.B], Y: m.Height}, {X: x[m.B], Y: height[m.B]}}); err != nil {
+	for _, line := range lines {
+		if err := addLine(p, blue, false, line); err != nil {
 			return nil, err
 		}
-		x[m.A], height[m.A] = (x[m.A]+x[m.B])/2, m.Height
 	}
 	if k != 0 {
 		heights := []float64{0}
@@ -67,8 +67,19 @@ func Dendrogram(reference *decoflex.Table, k int, distance decoflex.Distance, me
 		}
 		slices.Sort(heights)
 		at := (heights[n-k] + heights[n-k+1]) / 2
-		if err := addLine(p, "", orange, true, plotter.XYs{{X: -0.5, Y: at}, {X: float64(n) - 0.5, Y: at}}); err != nil {
+		if err := addLine(p, orange, true, plotter.XYs{{X: -0.5, Y: at}, {X: float64(n) - 0.5, Y: at}}); err != nil {
 			return nil, err
+		}
+		first := 0
+		for _, size := range sizes {
+			left, right := float64(first)-0.4, float64(first+size)-0.6
+			box, err := plotter.NewLine(plotter.XYs{{X: left, Y: 0}, {X: left, Y: at}, {X: right, Y: at}, {X: right, Y: 0}, {X: left, Y: 0}})
+			if err != nil {
+				return nil, err
+			}
+			box.Color = orange
+			p.Add(box)
+			first += size
 		}
 		p.Title.Text = fmt.Sprintf("Cut in %d groups", k)
 	}
@@ -78,64 +89,240 @@ func Dendrogram(reference *decoflex.Table, k int, distance decoflex.Distance, me
 	return p, nil
 }
 
-// Correlations draws the correlations between the profiles of the cell types.
-func Correlations(reference *decoflex.Table) (*plot.Plot, error) {
-	correlation := decoflex.Correlations(reference)
-	p, err := heatmap(correlation, "%.2f")
-	if err == nil {
-		vertical(&p.X)
+// branches returns the order of the columns in the tree of the merges, the lines of
+// each merge, with the columns in 0, 1, 2..., and the sizes of the k groups in order.
+func branches(merges []decoflex.Merge, k int) (order []int, lines []plotter.XYs, sizes []int) {
+	n := len(merges) + 1
+	leaves, x, height := make([][]int, n), make([]float64, n), make([]float64, n)
+	for i := range leaves {
+		leaves[i] = []int{i}
 	}
-	return p, err
+	size := make([]int, n) // of the groups, by their first column
+	for i, m := range merges {
+		if i == n-k {
+			for first, group := range leaves {
+				size[first] = len(group)
+			}
+		}
+		leaves[m.A], leaves[m.B] = append(leaves[m.A], leaves[m.B]...), nil
+	}
+	order = leaves[0]
+	for at, column := range order {
+		x[column] = float64(at)
+		if size[column] > 0 {
+			sizes = append(sizes, size[column])
+		}
+	}
+	for _, m := range merges {
+		lines = append(lines, plotter.XYs{{X: x[m.A], Y: height[m.A]}, {X: x[m.A], Y: m.Height},
+			{X: x[m.B], Y: m.Height}, {X: x[m.B], Y: height[m.B]}})
+		x[m.A], height[m.A] = (x[m.A]+x[m.B])/2, m.Height
+	}
+	return order, lines, sizes
+}
+
+// Correlations draws the correlations between the profiles of the cell types. The
+// similar ones are together, in the order of the trees at the sides. As in R, these
+// join the groups by the largest distance (decoflex.Complete).
+func Correlations(reference *decoflex.Table) (*plot.Plot, error) {
+	merges, err := decoflex.Linkage(reference, decoflex.Euclidean, decoflex.Complete)
+	if err != nil {
+		return nil, err
+	}
+	order, lines, _ := branches(merges, 0)
+	names := make([]string, len(order))
+	for at, column := range order {
+		names[at] = reference.Cols[column]
+	}
+	sorted, err := decoflex.Correlations(reference).Select(names, names)
+	if err != nil {
+		return nil, err
+	}
+	p, err := heatmap(sorted, "%.2f")
+	if err != nil {
+		return nil, err
+	}
+	n := float64(len(names))
+	scale := 0.15 * n
+	if len(merges) > 0 && merges[len(merges)-1].Height > 0 {
+		scale /= merges[len(merges)-1].Height
+	}
+	for _, line := range lines {
+		top, right := make(plotter.XYs, len(line)), make(plotter.XYs, len(line))
+		for i, point := range line {
+			height := n - 0.4 + scale*point.Y
+			top[i], right[i] = plotter.XY{X: point.X, Y: height}, plotter.XY{X: height, Y: n - 1 - point.X}
+		}
+		for _, points := range []plotter.XYs{top, right} {
+			branch, err := plotter.NewLine(points)
+			if err != nil {
+				return nil, err
+			}
+			branch.Color = muted
+			p.Add(branch)
+		}
+	}
+	vertical(&p.X)
+	return p, nil
+}
+
+// ConvergenceOptions changes what Convergence draws. The empty one draws everything.
+type ConvergenceOptions struct {
+	// Lines to draw, from "X", "Y", "Z", "Total" and "Change".
+	Lines []string
+	// With Scale, Y and Z are multiplied by Alpha and Beta. With the weights of the
+	// model, they are their parts of the total.
+	Scale       bool
+	Alpha, Beta float64
+	// Zoom adds a plot below with only the iterations between these two. It needs twice
+	// the height.
+	Zoom [2]int
 }
 
 // Convergence draws the divergence of each iteration, from the History of a Level or
 // of a result of NMMFlex.
-func Convergence(history []nmmflex.Step) (*plot.Plot, error) {
-	p := newPlot("Iteration", "Divergence")
-	p.Y.Scale, p.Y.Tick.Marker = plot.LogScale{}, plot.LogTicks{Prec: 1}
-	p.Legend.Top = true
-	lines := []struct {
-		name  string
-		color color.Color
-		value func(nmmflex.Step) float64
-	}{
-		{"X", blue, func(s nmmflex.Step) float64 { return s.X }},
-		{"Y", orange, func(s nmmflex.Step) float64 { return s.Y }},
-		{"Z", aqua, func(s nmmflex.Step) float64 { return s.Z }},
-		{"Total", ink, func(s nmmflex.Step) float64 { return s.Total }},
-		{"Change", muted, func(s nmmflex.Step) float64 { return s.Delta }},
+func Convergence(history []nmmflex.Step, opts ConvergenceOptions) (*plot.Plot, error) {
+	alpha, beta := 1.0, 1.0
+	if opts.Scale {
+		alpha, beta = opts.Alpha, opts.Beta
 	}
-	var used []int
-	points := make([]plotter.XYs, len(lines))
-	for i, line := range lines {
+	lines := []line{
+		{"X", blue, func(s nmmflex.Step) float64 { return s.X }, nil},
+		{"Y", orange, func(s nmmflex.Step) float64 { return s.Y * alpha }, nil},
+		{"Z", aqua, func(s nmmflex.Step) float64 { return s.Z * beta }, nil},
+		{"Total", ink, func(s nmmflex.Step) float64 { return s.Total }, nil},
+		{"Change", muted, func(s nmmflex.Step) float64 { return s.Delta }, nil},
+	}
+	for _, name := range opts.Lines {
+		if !slices.ContainsFunc(lines, func(l line) bool { return l.name == name }) {
+			return nil, fmt.Errorf("plots: the line %q does not exist", name)
+		}
+	}
+	var used []line
+	for _, l := range lines {
 		for iteration, step := range history {
-			if v := line.value(step); v > 0 && !math.IsInf(v, 0) { // it is a logarithm
-				points[i] = append(points[i], plotter.XY{X: float64(iteration), Y: v})
+			if v := l.value(step); v > 0 && !math.IsInf(v, 0) { // it is a logarithm
+				l.points = append(l.points, plotter.XY{X: float64(iteration), Y: v})
 			}
 		}
-		if len(points[i]) > 0 {
-			used = append(used, i)
+		if len(l.points) > 0 && (len(opts.Lines) == 0 || slices.Contains(opts.Lines, l.name)) {
+			used = append(used, l)
 		}
 	}
-	if len(used) == 0 {
-		return nil, fmt.Errorf("plots: the history does not have iterations")
-	}
-	if used[0] == 0 && len(used) > 1 && used[1] == 3 {
+	if len(opts.Lines) == 0 && len(used) > 1 && used[0].name == "X" && used[1].name == "Total" {
 		used = used[1:] // the total is only X
 	}
-	for _, i := range used {
-		if err := addLine(p, lines[i].name, lines[i].color, i == 4, points[i]); err != nil {
+	p, err := convergence(used)
+	if err != nil {
+		return nil, err
+	}
+	for _, l := range used {
+		p.Legend.Add(l.name, l)
+	}
+	// Space for the legend.
+	p.Legend.Top = true
+	p.Y.Max *= math.Pow(p.Y.Max/p.Y.Min, 0.09*float64(len(used)))
+	if opts.Zoom == [2]int{} {
+		return p, nil
+	}
+	from, to := float64(opts.Zoom[0]), float64(opts.Zoom[1])
+	for i, l := range used {
+		used[i].points = slices.DeleteFunc(slices.Clone(l.points), func(point plotter.XY) bool {
+			return point.X < from || point.X > to
+		})
+	}
+	below, err := convergence(used)
+	if err != nil {
+		return nil, fmt.Errorf("%w between %v and %v", err, from, to)
+	}
+	area, err := plotter.NewPolygon(plotter.XYs{{X: from, Y: p.Y.Min}, {X: to, Y: p.Y.Min}, {X: to, Y: p.Y.Max}, {X: from, Y: p.Y.Max}})
+	if err != nil {
+		return nil, err
+	}
+	area.Color, area.LineStyle.Width = color.NRGBA{0x66, 0x66, 0x66, 0x26}, 0
+	p.Add(area)
+	return together(panels{{p}, {below}}), nil
+}
+
+// line is one of the lines of Convergence.
+type line struct {
+	name   string
+	color  color.Color
+	value  func(nmmflex.Step) float64
+	points plotter.XYs
+}
+
+func (l line) dashed() bool { return l.name == "Change" }
+
+// Thumbnail draws the line in the legend.
+func (l line) Thumbnail(c *draw.Canvas) {
+	(&plotter.Line{LineStyle: lineStyle(l.color, l.dashed())}).Thumbnail(c)
+}
+
+func convergence(lines []line) (*plot.Plot, error) {
+	p := newPlot("Iteration", "Divergence")
+	p.Y.Scale, p.Y.Tick.Marker = plot.LogScale{}, plot.LogTicks{Prec: 1}
+	empty := true
+	for _, l := range lines {
+		if len(l.points) == 0 {
+			continue
+		}
+		empty = false
+		if err := addLine(p, l.color, l.dashed(), l.points); err != nil {
 			return nil, err
 		}
 	}
-	// Space for the legend.
-	p.Y.Max *= math.Pow(p.Y.Max/p.Y.Min, 0.09*float64(len(used)))
+	if empty {
+		return nil, fmt.Errorf("plots: the history does not have iterations")
+	}
 	return p, nil
 }
 
-// GridSearch draws the divergence of the results of nmmflex.GridSearch: a line if
-// only one of the weights changes, and a heatmap if both do.
-func GridSearch(results []nmmflex.GridResult) (*plot.Plot, error) {
+// SaveConvergence writes a PDF with Convergence for each result of nmmflex.GridSearch.
+// With Scale, the weights are the ones of each result.
+func SaveConvergence(results []nmmflex.GridResult, folder string, opts ConvergenceOptions) error {
+	height := 12 * vg.Centimeter
+	if opts.Zoom != [2]int{} {
+		height *= 2
+	}
+	for _, r := range results {
+		opts.Alpha, opts.Beta = r.Alpha, r.Beta
+		p, err := Convergence(r.History, opts)
+		if err != nil {
+			return err
+		}
+		p.Title.Text = fmt.Sprintf("alpha = %v, beta = %v", r.Alpha, r.Beta)
+		name := fmt.Sprintf("convergence_alpha_%v_beta_%v.pdf", r.Alpha, r.Beta)
+		if err := p.Save(16*vg.Centimeter, height, filepath.Join(folder, name)); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+// Value is a result of the models of a grid search.
+type Value string
+
+const (
+	Divergence Value = "Divergence"
+	Change     Value = "Change" // of the divergence in the last iteration
+)
+
+func (v Value) of(r nmmflex.GridResult) float64 {
+	if v == Change {
+		return r.Delta
+	}
+	return r.Divergence
+}
+
+// GridSearch draws the results of nmmflex.GridSearch. If only one of the weights
+// changes, a line with the divergence and other below with its last change, or only the
+// value if it is not empty. If both change, a heatmap of the value, that is the
+// divergence by default.
+func GridSearch(results []nmmflex.GridResult, value Value) (*plot.Plot, error) {
+	if value != "" && value != Divergence && value != Change {
+		return nil, fmt.Errorf("plots: the value %q does not exist", value)
+	}
 	var alphas, betas []float64
 	for _, r := range results {
 		alphas, betas = append(alphas, r.Alpha), append(betas, r.Beta)
@@ -149,39 +336,51 @@ func GridSearch(results []nmmflex.GridResult) (*plot.Plot, error) {
 			table.Data[i] = math.NaN()
 		}
 		for _, r := range results {
-			table.Set(slices.Index(betas, r.Beta), slices.Index(alphas, r.Alpha), r.Divergence)
+			table.Set(slices.Index(betas, r.Beta), slices.Index(alphas, r.Alpha), value.of(r))
 		}
 		p, err := heatmap(table, "%.3g")
 		if err == nil {
 			p.X.Label.Text, p.Y.Label.Text = "alpha", "beta"
+			p.Title.Text = string(cmp.Or(value, Divergence))
 		}
 		return p, err
 	}
+	if value != "" {
+		return gridLine(results, value, len(betas) > 1)
+	}
+	divergence, err := gridLine(results, Divergence, len(betas) > 1)
+	if err != nil {
+		return nil, err
+	}
+	change, err := gridLine(results, Change, len(betas) > 1)
+	if err != nil {
+		return nil, err
+	}
+	return together(panels{{divergence}, {change}}), nil
+}
+
+func gridLine(results []nmmflex.GridResult, value Value, byBeta bool) (*plot.Plot, error) {
 	name, points := "alpha", make(plotter.XYs, len(results))
 	for i, r := range results {
-		points[i] = plotter.XY{X: r.Alpha, Y: r.Divergence}
-		if len(betas) > 1 {
+		points[i] = plotter.XY{X: r.Alpha, Y: value.of(r)}
+		if byBeta {
 			name, points[i].X = "beta", r.Beta
 		}
 	}
-	slices.SortFunc(points, func(a, b plotter.XY) int {
-		if a.X < b.X {
-			return -1
-		}
-		return 1
-	})
-	p := newPlot(name, "Divergence")
+	slices.SortFunc(points, func(a, b plotter.XY) int { return cmp.Compare(a.X, b.X) })
+	p := newPlot(name, string(value))
 	// The default labels can be all the same if the values are close.
 	p.Y.Tick.Marker = plot.TickerFunc(func(from, to float64) []plot.Tick {
 		ticks := plot.DefaultTicks{}.Ticks(from, to)
+		digits := 3 + int(math.Log10(math.Abs(to)/(to-from)+1))
 		for i, tick := range ticks {
 			if tick.Label != "" {
-				ticks[i].Label = strconv.FormatFloat(tick.Value, 'g', 7, 64)
+				ticks[i].Label = strconv.FormatFloat(tick.Value, 'g', digits, 64)
 			}
 		}
 		return ticks
 	})
-	if err := addLine(p, "", blue, false, points); err != nil {
+	if err := addLine(p, blue, false, points); err != nil {
 		return nil, err
 	}
 	scatter, err := plotter.NewScatter(points)
@@ -191,6 +390,68 @@ func GridSearch(results []nmmflex.GridResult) (*plot.Plot, error) {
 	scatter.Color, scatter.Radius, scatter.Shape = blue, vg.Points(4), draw.CircleGlyph{}
 	p.Add(scatter)
 	return p, nil
+}
+
+// Discovery draws how decoflex.Discover found a tree. There is a plot for each group
+// that it divided, with the clustering of its cell types, their correlations, and the
+// ones of the new groups. They need three times the width of the others.
+func Discovery(tree *decoflex.Node) ([]*plot.Plot, error) {
+	var out []*plot.Plot
+	for nodes := []*decoflex.Node{tree}; len(nodes) > 0; nodes = nodes[1:] {
+		node := nodes[0]
+		nodes = append(nodes, node.Children...)
+		if node.Clustering == nil {
+			continue
+		}
+		clustering, err := dendrogram(node.CellTypes, node.Clustering.Merges, len(node.Children))
+		if err != nil {
+			return nil, err
+		}
+		types, err := Correlations(node.Clustering.Reference)
+		if err != nil {
+			return nil, err
+		}
+		short := make([]string, len(node.Children))
+		for i, child := range node.Children {
+			short[i] = child.Name
+			if more := len(child.CellTypes) - 1; more > 2 {
+				short[i] = fmt.Sprintf("%s and %d more", child.CellTypes[0], more)
+			}
+		}
+		profiles := *node.Clustering.Groups
+		profiles.Cols = short
+		groups, err := Correlations(&profiles)
+		if err != nil {
+			return nil, err
+		}
+		types.Title.Text, groups.Title.Text = "Cell types", "Groups"
+		out = append(out, together(panels{{clustering, types, groups}}))
+	}
+	if len(out) == 0 {
+		return nil, errors.New("plots: this tree was not made by decoflex.Discover")
+	}
+	return out, nil
+}
+
+// panels are several plots in one, by rows.
+type panels [][]*plot.Plot
+
+// Plot draws them in the place of the data of the other plot.
+func (ps panels) Plot(c draw.Canvas, _ *plot.Plot) {
+	space := vg.Points(12)
+	tiles := draw.Tiles{Rows: len(ps), Cols: len(ps[0]), PadX: space, PadY: space}
+	for i, row := range plot.Align(ps, tiles, c) {
+		for j, place := range row {
+			ps[i][j].Draw(place)
+		}
+	}
+}
+
+func together(ps panels) *plot.Plot {
+	p := newPlot("", "")
+	p.HideAxes()
+	p.Add(ps)
+	return p
 }
 
 // grid is a table with the first row on the top.
@@ -293,18 +554,20 @@ func vertical(axis *plot.Axis) {
 	axis.Tick.Label.XAlign, axis.Tick.Label.YAlign = text.XRight, text.YCenter
 }
 
-func addLine(p *plot.Plot, name string, c color.Color, dashed bool, points plotter.XYs) error {
+func addLine(p *plot.Plot, c color.Color, dashed bool, points plotter.XYs) error {
 	line, err := plotter.NewLine(points)
 	if err != nil {
 		return err
 	}
-	line.Color, line.Width = c, vg.Points(1.5)
-	if dashed {
-		line.Dashes = []vg.Length{vg.Points(5), vg.Points(4)}
-	}
+	line.LineStyle = lineStyle(c, dashed)
 	p.Add(line)
-	if name != "" {
-		p.Legend.Add(name, line)
-	}
 	return nil
+}
+
+func lineStyle(c color.Color, dashed bool) draw.LineStyle {
+	style := draw.LineStyle{Color: c, Width: vg.Points(1.5)}
+	if dashed {
+		style.Dashes = []vg.Length{vg.Points(5), vg.Points(4)}
+	}
+	return style
 }

@@ -6,12 +6,22 @@ import re
 from dataclasses import dataclass, field
 
 import numpy as np
+import pandas as pd
 from scipy.cluster.hierarchy import linkage
 from scipy.spatial.distance import pdist
 
 from ._cells import Cells, appearance
 from .markers import joint_correlation, markers_of_level
 from .reference import reference_of
+
+
+@dataclass
+class Clustering:
+    """How discover_tree() divided a group. merges is the linkage of SciPy."""
+
+    reference: pd.DataFrame  # genes x cell types
+    merges: np.ndarray
+    groups: pd.DataFrame  # genes x children
 
 
 @dataclass
@@ -27,6 +37,7 @@ class Node:
     deconvolute: bool = True
     parameters: dict = field(default_factory=dict)
     joint_correlation: float | None = None  # between children, if discovered
+    clustering: Clustering | None = field(default=None, repr=False, compare=False)
 
     def __post_init__(self):
         if self.name is None:
@@ -124,9 +135,10 @@ def discover_tree(adata, cell_type, sample=None, cell_types=None,
 
     def divide(reference):
         names = list(reference.columns)
+        merges = linkage_of(reference, distance_method, hclust_method)
         best = None
         for k in range(2, min(max_k, len(names) - 1) + 1):
-            groups = _cluster(reference, k, distance_method, hclust_method)
+            groups = cluster(names, merges, k)
             if sum(len(g) == 1 for g in groups) > number_clusters_one_celltype:
                 continue
             group_of = {t: str(i) for i, g in enumerate(groups) for t in g}
@@ -134,16 +146,19 @@ def discover_tree(adata, cell_type, sample=None, cell_types=None,
             profiles = reference_of(cells, labels, appearance(labels), "basis.mvw")
             value = joint_correlation(profiles.to_numpy())
             if value < (1 if best is None else best[0]):
-                best = value, groups
+                best = value, groups, profiles
         if best is None:
             raise ValueError(f"The cell types {names} can not be divided with these "
                              "parameters. Try another value of "
                              "number_clusters_one_celltype")
-        value, groups = best
+        value, groups, profiles = best
         children = [
             divide(reference_of(cells, cells.types, group, "basis.mvw"))
             if len(group) >= min_size_leaf else Node(group) for group in groups]
-        return Node(names, children, joint_correlation=value)
+        profiles = profiles[[str(i) for i in range(len(groups))]]
+        profiles.columns = [child.name for child in children]
+        return Node(names, children, joint_correlation=value,
+                    clustering=Clustering(reference, merges, profiles))
 
     return divide(reference)
 
@@ -154,11 +169,10 @@ def linkage_of(reference, distance_method, hclust_method):
     return linkage(pdist(correlation, distance_method), hclust_method)
 
 
-def _cluster(reference, k, distance_method, hclust_method):
-    """The columns in k groups, in the order of their first columns."""
-    merges = linkage_of(reference, distance_method, hclust_method)
-    n = reference.shape[1]
+def cluster(names, merges, k):
+    """The names in k groups, in the order of their first ones."""
+    n = len(names)
     groups = {i: [i] for i in range(n)}
     for step, (a, b) in enumerate(merges[: n - k, :2].astype(int)):
         groups[n + step] = sorted(groups.pop(a) + groups.pop(b))
-    return [[reference.columns[i] for i in g] for g in sorted(groups.values())]
+    return [[names[i] for i in g] for g in sorted(groups.values())]

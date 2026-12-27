@@ -95,10 +95,21 @@ axes.figure.savefig("dendrogram.pdf")
 
 | Function | What it draws |
 |---|---|
-| `plot_dendrogram` | Clustering of the cell types, and where it is cut in k groups |
-| `plot_correlations` | Correlations between the profiles of the cell types |
-| `plot_convergence` | Divergence of each iteration, from `result.history` |
-| `plot_grid_search` | Divergence for each alpha and beta, from `grid_search_table` |
+| `plot_dendrogram` | Clustering of the cell types, and the k groups where it is cut |
+| `plot_correlations` | Correlations between the profiles of the cell types, with the similar ones together |
+| `plot_convergence` | Divergence of each iteration, from the `history` of a level or the `running_info` of NMMFlex |
+| `plot_grid_search` | Divergence for each alpha and beta, or its last change, from `grid_search_table` |
+
+`plot_convergence` can draw only some `lines`, multiply Y and Z by `alpha` and `beta`, and
+`zoom` in some iterations. Two other functions make more than one plot:
+
+```python
+tree = decoflex.discover_tree(cells, "type", "sample")
+plots.plot_discovery(tree).savefig("tree.pdf")  # how each group was divided
+
+# A PDF with the divergence of each model of the grid search of NMMFlex.
+plots.save_convergence(results, "folder", scale=True, zoom=(0, 50))
+```
 
 ## Differences with the R package
 

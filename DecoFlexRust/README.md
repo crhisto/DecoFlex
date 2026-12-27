@@ -43,11 +43,13 @@ files in [`reference_cases`](../reference_cases).
 
 ```toml
 [dependencies]
-decoflex = { git = "https://github.com/crhisto/DecoFlex", features = ["h5ad", "plots"] }
+decoflex = { git = "https://github.com/crhisto/DecoFlex", features = ["h5ad", "pdf"] }
 ```
 
-Both features are optional. The first build can take a few minutes, because cargo downloads
-the whole history of the repositories of DecoFlex and NMMFlex.
+The features are optional: `h5ad` reads AnnData files, `plots` draws in SVG, and `pdf` has
+the plots and converts them to PDF (it needs Rust 1.85). The first build can take a few
+minutes, because cargo downloads the whole history of the repositories of DecoFlex and
+NMMFlex.
 
 ```rust
 use decoflex::{deconvolve_tree, Cells, Node, Options, Table};
@@ -82,14 +84,21 @@ fn main() -> Result<(), decoflex::Error> {
 | `Cells::read_h5ad` | Cells of an AnnData file (feature `h5ad`) |
 | `plots::dendrogram`, `plots::correlation_heatmap` | Clustering and correlations of the cell types (feature `plots`) |
 | `plots::convergence`, `plots::grid_search` | Divergence of each iteration, and of a grid search (feature `plots`) |
+| `plots::discovery` | How `discover` divided each group (feature `plots`) |
+| `plots::save_convergence` | An SVG with the divergence of each model of a grid search (feature `plots`) |
+| `plots::pdf` | Converts a plot to PDF (feature `pdf`) |
 
 The plots are the text of an SVG file:
 
 ```rust
 let (distance, method) = (Distance::default(), LinkageMethod::default());
 let plot = decoflex::plots::dendrogram(&reference, Some(3), distance, method)?;
-std::fs::write("dendrogram.svg", plot)?;
+std::fs::write("dendrogram.svg", &plot)?;
+std::fs::write("dendrogram.pdf", decoflex::plots::pdf(&plot)?)?;
 ```
+
+`plots::ConvergenceOptions` has the lines to draw, the weights for Y and Z, and the zoom in
+some iterations. `plots::grid_search` draws the divergence or its last change.
 
 `Cells::new` and `Cells::from_entries` build the cells from data in memory.
 `cargo doc --open` in this folder shows the options. What the R package has and this

@@ -113,15 +113,60 @@ def test_plots(bulk, in_tree):
     reference = decoflex.build_reference(in_tree, "type", "sample", TYPES)
     axes = plots.plot_dendrogram(reference, k=3)
     assert sorted(t.get_text() for t in axes.get_xticklabels()) == TYPES
+    assert sum(box.get_width() + 2 for box in axes.patches) == 10 * len(TYPES)
+    assert len(axes.patches) == 3
     axes = plots.plot_correlations(reference)
-    assert len(axes.texts) == len(TYPES) ** 2
+    names = [t.get_text() for t in axes.get_xticklabels()]
+    assert sorted(names) == TYPES
+    assert [t.get_text() for t in axes.get_yticklabels()] == names
+    correlation = reference[names].corr().to_numpy().ravel()
+    assert [t.get_text() for t in axes.texts] == [f"{v:.2f}" for v in correlation]
+    assert len(axes.get_lines()) == 2 * (len(TYPES) - 1)  # the trees at the sides
+    axes = plots.plot_correlations(pd.DataFrame({"A": [1, 2, 4], "B": [1, 2, 4]}))
+    assert np.isfinite([line.get_xydata() for line in axes.get_lines()]).all()
     level = run(bulk, in_tree)
     axes = plots.plot_convergence(level.history)
     assert [line.get_label() for line in axes.get_lines()] == ["Total", "Change"]
     assert len(axes.get_lines()[0].get_xdata()) == len(level.history)
 
 
-def test_grid_search_of_nmmflex(bulk, in_tree):
+HISTORY = pd.DataFrame({
+    "iteration": [1, 2, 3, 4], "divergence_value_x": [9, 7, 6, 5],
+    "divergence_value_y": [4, 3, 2, 1], "divergence_value_z": [8, 6, 4, 2],
+    "divergence_value": [15, 11.5, 9, 6.5],
+    "delta_divergence_value": [14, 3.5, 2.5, 2.5]})
+
+
+def test_convergence_options():
+    def lines(axes):
+        return {line.get_label(): list(line.get_ydata()) for line in axes.get_lines()}
+
+    axes = plots.plot_convergence(HISTORY, alpha=0.5, beta=0)
+    assert list(lines(axes)) == ["X", "Y", "Total", "Change"]
+    assert lines(axes)["Y"] == [2, 1.5, 1, 0.5]
+    axes = plots.plot_convergence(HISTORY, lines=["X", "Z"], zoom=(2, 3))
+    whole, zoom = axes.figure.axes
+    assert lines(whole) == {"X": [9, 7, 6, 5], "Z": [8, 6, 4, 2]}
+    assert lines(zoom) == {"X": [7, 6], "Z": [6, 4]}
+    with pytest.raises(ValueError, match="do not exist"):
+        plots.plot_convergence(HISTORY, lines=["W"])
+    with pytest.raises(ValueError, match="between 7 and 9"):
+        plots.plot_convergence(HISTORY, zoom=(7, 9))
+
+
+def test_discovery_plots(in_tree):
+    tree = decoflex.discover_tree(in_tree, "type", "sample", logfc_threshold=1)
+    figure = plots.plot_discovery(tree)
+    assert str(tree) == "(((B2,C1),(B1,A1)),(A2,A3))"
+    assert len(figure.axes) == 2 * 5  # three plots, and the colors of two of them
+    assert figure.axes[0].get_title("left") == "Cut in 2 groups"
+    names = [t.get_text() for t in figure.axes[2].get_xticklabels()]
+    assert sorted(names) == ["A2+A3", "B2 and 3 more"]
+    with pytest.raises(ValueError, match="discover_tree"):
+        plots.plot_discovery(decoflex.parse_tree("(A,B)"))
+
+
+def test_grid_search_of_nmmflex(bulk, in_tree, tmp_path):
     reference = decoflex.build_reference(in_tree, "type", "sample", TYPES)
     genes = bulk.index.intersection(reference.index)
     x, w = bulk.loc[genes], reference.loc[genes]
@@ -133,6 +178,9 @@ def test_grid_search_of_nmmflex(bulk, in_tree):
     assert list(table["beta"]) == [1, 1]
     last = [r.get().running_info["divergence_value"].iloc[-1] for r in results]
     assert list(table["divergence"]) == last
+    plots.save_convergence(results, tmp_path, scale=True, zoom=(5, 10))
+    assert sorted(path.name for path in tmp_path.iterdir()) == [
+        "convergence_alpha_0.5_beta_1.pdf", "convergence_alpha_0_beta_1.pdf"]
 
 
 def test_grid_search():
@@ -144,8 +192,15 @@ def test_grid_search():
     assert list(table["divergence"]) == [1, 1, 2, 2]
     axes = plots.plot_grid_search(table)
     assert [t.get_text() for t in axes.texts] == ["1", "2", "1", "2"]
+    axes = plots.plot_grid_search(table, "delta")
+    assert {t.get_text() for t in axes.texts} == {"0.1"}
     axes = plots.plot_grid_search(table[table["beta"] == 0])
     assert axes.get_xlabel() == "alpha"
+    assert [a.get_ylabel() for a in axes.figure.axes] == ["Divergence", "Change"]
+    assert list(axes.figure.axes[1].get_lines()[0].get_ydata()) == [0.1, 0.1]
+    axes = plots.plot_grid_search(table[table["alpha"] == 1], "divergence")
+    assert len(axes.figure.axes) == 1
+
 
 
 def test_errors(bulk, in_tree):

@@ -38,7 +38,7 @@ pub use nmmflex;
 pub use p_values::Test;
 pub use reference::{build_reference, build_reference_with_sizes, pseudo_bulk, ReferenceType};
 pub use table::Table;
-pub use tree::{discover, DiscoverOptions, Node};
+pub use tree::{discover, Clustering, DiscoverOptions, Node};
 
 /// Input that cannot be used, with the reason.
 #[derive(Clone, Debug, PartialEq)]

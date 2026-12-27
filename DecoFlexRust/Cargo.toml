@@ -10,6 +10,7 @@ repository = "https://github.com/crhisto/DecoFlex"
 [features]
 h5ad = ["dep:hdf5-pure"] # to read the files of AnnData; needs Rust 1.89
 plots = ["dep:plotters"]
+pdf = ["plots", "dep:svg2pdf"] # to convert the plots, that are SVG; needs Rust 1.85
 
 [dependencies]
 flate2 = "1.0"
@@ -18,3 +19,4 @@ nmmflex = { git = "https://github.com/crhisto/NMMFlex", rev = "7852dc6155a613866
 plotters = { version = "0.3.7", default-features = false, features = ["line_series", "svg_backend"], optional = true }
 rand_mt = { version = "4.2", default-features = false }
 special = "0.11"
+svg2pdf = { version = "0.13", default-features = false, features = ["text"], optional = true }

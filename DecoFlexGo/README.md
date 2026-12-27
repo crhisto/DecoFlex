@@ -91,6 +91,8 @@ func main() {
 | `h5ad.Read` | Cells of an AnnData file |
 | `plots.Dendrogram`, `plots.Correlations` | Clustering and correlations of the cell types |
 | `plots.Convergence`, `plots.GridSearch` | Divergence of each iteration, and of a grid search |
+| `plots.Discovery` | How `Discover` divided each group |
+| `plots.SaveConvergence` | A PDF with the divergence of each model of a grid search |
 
 `h5ad` and `plots` are packages inside this one, and their libraries are only compiled if
 they are used. The plots are saved with their method `Save`:
@@ -102,6 +104,9 @@ if err != nil {
 }
 err = plot.Save(12*vg.Centimeter, 10*vg.Centimeter, "dendrogram.pdf")
 ```
+
+`plots.ConvergenceOptions` has the lines to draw, the weights for Y and Z, and the zoom in
+some iterations. `plots.GridSearch` draws the divergence or its last change.
 
 `NewCells` builds the cells from a matrix in memory. `go doc -all .` in this folder
 lists the options. What the R package has and this version does not is in the

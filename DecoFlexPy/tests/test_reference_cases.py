@@ -6,7 +6,7 @@ import pytest
 from conftest import FOLDER, TYPES, numbers
 
 import decoflex
-from decoflex.tree import _cluster
+from decoflex.tree import cluster, linkage_of
 
 # Names and values of the options that are written in another way in Python.
 NAMES = {"use_global_makers": "use_global_markers",
@@ -122,7 +122,8 @@ def test_clustering(answers, adata):
     compared = 0
     for distance, method, k, groups in answers["cluster"]:
         if method in METHODS:
-            found = _cluster(cells, int(k), DISTANCES[distance], METHODS[method])
+            merges = linkage_of(cells, DISTANCES[distance], METHODS[method])
+            found = cluster(list(cells.columns), merges, int(k))
             group_of = {cell: i for i, group in enumerate(found, 1) for cell in group}
             assert [group_of[cell] for cell in cells] == list(numbers(groups))
             compared += 1

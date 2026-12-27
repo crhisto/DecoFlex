@@ -1,7 +1,7 @@
 use std::collections::{HashMap, HashSet};
 
 use crate::cells::Cells;
-use crate::cluster::{cut, linkage};
+use crate::cluster::{cut, linkage, Merge};
 use crate::markers::{joint_correlation, level_markers};
 use crate::reference::reference_of;
 use crate::table::{appearance, without, Table};
@@ -20,6 +20,17 @@ pub struct Node {
     pub adjust: Option<fn(&mut Options)>,
     /// Between the children, if the tree was discovered.
     pub joint_correlation: Option<f64>,
+    /// How [`discover`] divided the group.
+    pub clustering: Option<Clustering>,
+}
+
+/// The profiles of the cell types of a group, how they are joined, and the profiles of
+/// its children.
+#[derive(Clone, Debug)]
+pub struct Clustering {
+    pub reference: Table,
+    pub merges: Vec<Merge>,
+    pub groups: Table,
 }
 
 impl Node {
@@ -32,6 +43,7 @@ impl Node {
             whole: false,
             adjust: None,
             joint_correlation: None,
+            clustering: None,
         }
     }
 
@@ -225,13 +237,14 @@ fn divide(cells: &Cells, reference: &Table, options: &DiscoverOptions) -> Result
             .flat_map(|(g, name)| g.iter().map(move |t| (t.as_str(), name.as_str())))
             .collect();
         let labels = relabel(&cells.types, &group_of);
-        let value = joint_correlation(&build(&labels, &appearance(&labels))?);
+        let profiles = build(&labels, &appearance(&labels))?;
+        let value = joint_correlation(&profiles);
         if value < smallest {
             smallest = value;
-            best = Some(groups);
+            best = Some((groups, profiles.select(None, Some(&names))?));
         }
     }
-    let Some(best) = best else {
+    let Some((best, mut groups)) = best else {
         return error(format!(
             "the cell types {types:?} can not be divided with these options. Try another \
              value of max_singles"
@@ -245,8 +258,14 @@ fn divide(cells: &Cells, reference: &Table, options: &DiscoverOptions) -> Result
             Node::new(group, Vec::new())
         });
     }
+    groups.cols = children.iter().map(|child| child.name.clone()).collect();
     let mut node = Node::new(types.clone(), children);
     node.joint_correlation = Some(smallest);
+    node.clustering = Some(Clustering {
+        reference: reference.clone(),
+        merges,
+        groups,
+    });
     Ok(node)
 }
 

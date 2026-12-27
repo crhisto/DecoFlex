@@ -19,6 +19,15 @@ type Node struct {
 	Adjust func(*Options)
 	// JointCorrelation between the children, if the tree was discovered.
 	JointCorrelation float64
+	// Clustering is how Discover divided the group, or nil.
+	Clustering *Clustering
+}
+
+// Clustering has the profiles of the cell types of a group, how they are joined, and
+// the profiles of its children.
+type Clustering struct {
+	Reference, Groups *Table
+	Merges            []Merge
 }
 
 // NewNode returns a node named after its cell types.
@@ -181,6 +190,7 @@ func divide(c *Cells, reference *Table, opts *DiscoverOptions) (*Node, error) {
 	if err != nil {
 		return nil, err
 	}
+	node.Clustering = &Clustering{Reference: reference, Merges: merges}
 	for k := 2; k <= min(opts.MaxK, len(reference.Cols)-1); k++ {
 		groups := cut(reference.Cols, merges, k)
 		singles, groupOf := 0, map[string]string{}
@@ -201,13 +211,15 @@ func divide(c *Cells, reference *Table, opts *DiscoverOptions) (*Node, error) {
 			return nil, err
 		}
 		if value := jointCorrelation(profiles); value < node.JointCorrelation {
-			node.JointCorrelation, best = value, groups
+			node.JointCorrelation, best, node.Clustering.Groups = value, groups, profiles
 		}
 	}
 	if best == nil {
 		return nil, fmt.Errorf("decoflex: the cell types %q can not be divided with these options. Try another value of MaxSingles", reference.Cols)
 	}
-	for _, group := range best {
+	names := make([]string, len(best))
+	for i, group := range best {
+		names[i] = fmt.Sprint(i)
 		child := NewNode(group)
 		if len(group) >= opts.MinSizeLeaf {
 			profiles, err := referenceOf(c, c.Types, group, BasisMVW, nil, opts.Threads)
@@ -219,6 +231,12 @@ func divide(c *Cells, reference *Table, opts *DiscoverOptions) (*Node, error) {
 			}
 		}
 		node.Children = append(node.Children, child)
+	}
+	if node.Clustering.Groups, err = node.Clustering.Groups.Select(nil, names); err != nil {
+		return nil, err
+	}
+	for i, child := range node.Children {
+		node.Clustering.Groups.Cols[i] = child.Name
 	}
 	return node, nil
 }
