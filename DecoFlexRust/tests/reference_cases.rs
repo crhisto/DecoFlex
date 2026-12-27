@@ -298,6 +298,18 @@ fn discovery() {
         assert_eq!(tree.to_string(), r[2]);
         let got = [tree.joint_correlation.unwrap()];
         close("correlation", &got, &numbers(&r[3]), 0.0, 1e-9);
+
+        // The cell types of a discovered group are not in the order of its children.
+        let bulk = Table::read(&path("bulk.tsv")).unwrap();
+        let written = Node::parse(&r[2]).unwrap();
+        let [got, want] = [tree, written].map(|tree| {
+            let result =
+                deconvolve_tree(&bulk, &cells("sample"), &tree, None, &options.markers).unwrap();
+            result.proportions.select(Some(&types()), None).unwrap()
+        });
+        for (i, name) in want.rows.iter().enumerate() {
+            close(name, got.values.row(i), want.values.row(i), 1e-9, 0.0);
+        }
     }
 }
 

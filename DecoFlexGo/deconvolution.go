@@ -252,7 +252,8 @@ func (r *run) level(node *Node, opts Options, shared map[string]bool, parent []f
 		shared = maps.Clone(shared)
 		maps.Copy(shared, more)
 	}
-	complete := NewTable(node.CellTypes, r.bulk.Cols)
+	// The cell types of a discovered group are not in the order of its children.
+	complete := NewTable(slices.Clone(node.CellTypes), r.bulk.Cols)
 	row, whole := 0, false
 	for _, child := range node.Children {
 		own := level.Proportions.Row(slices.Index(groups, child.Name))
@@ -260,6 +261,7 @@ func (r *run) level(node *Node, opts Options, shared map[string]bool, parent []f
 		case child.Whole:
 			whole = true
 		case len(child.CellTypes) == 1:
+			complete.Rows[row] = child.CellTypes[0]
 			copy(complete.Row(row), own)
 		default:
 			below, err := r.level(child, opts, shared, own)
@@ -271,6 +273,7 @@ func (r *run) level(node *Node, opts Options, shared map[string]bool, parent []f
 				whole = true
 				break
 			}
+			copy(complete.Rows[row:], below.Proportions.Rows)
 			copy(complete.Data[row*len(complete.Cols):], below.Proportions.Data)
 		}
 		row += len(child.CellTypes)

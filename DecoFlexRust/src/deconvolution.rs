@@ -273,6 +273,7 @@ impl Run<'_> {
         if options.delete_shared_level_markers {
             shared.extend(self.markers_in_several_groups(node, options)?);
         }
+        // The cell types of a discovered group are not in the order of its children.
         let mut complete = Table::new(node.cell_types.clone(), self.bulk.cols.clone());
         let (mut row, mut whole) = (0, false);
         for child in &node.children {
@@ -280,12 +281,14 @@ impl Run<'_> {
             if child.whole {
                 whole = true;
             } else if child.cell_types.len() == 1 {
+                complete.rows[row].clone_from(&child.cell_types[0]);
                 complete.values.row_mut(row).copy_from_slice(own);
             } else {
                 let below = self.level(child, options.clone(), &shared, Some(own))?;
                 let found = &below.proportions;
                 whole |= found.rows.len() != child.cell_types.len();
                 for i in 0..found.rows.len() {
+                    complete.rows[row + i].clone_from(&found.rows[i]);
                     let target = complete.values.row_mut(row + i);
                     target.copy_from_slice(found.values.row(i));
                 }

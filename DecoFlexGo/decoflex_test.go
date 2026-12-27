@@ -373,6 +373,11 @@ func TestCompareConditions(t *testing.T) {
 
 func TestDiscover(t *testing.T) {
 	records, _ := readCases(t)
+	bulk, err := ReadTable(folder + "bulk.tsv")
+	if err != nil {
+		t.Fatal(err)
+	}
+	c := readTestCells(t, "sample", false)
 	for _, r := range records {
 		if r[0] != "discovery" {
 			continue
@@ -380,12 +385,26 @@ func TestDiscover(t *testing.T) {
 		opts := DefaultDiscoverOptions()
 		opts.LogFCThreshold = 1
 		opts.MaxK, _ = strconv.Atoi(r[1])
-		tree, err := Discover(readTestCells(t, "sample", false), nil, opts)
+		tree, err := Discover(c, nil, opts)
 		if err != nil {
 			t.Fatal(err)
 		}
 		equal(t, "tree", []string{tree.String()}, []string{r[2]})
 		close(t, "correlation", []float64{tree.JointCorrelation}, numbers(t, r[3]), 0, 1e-9)
+
+		// The cell types of a discovered group are not in the order of its children.
+		written, _ := ParseTree(tree.String())
+		var proportions [2]*Table
+		for i, tree := range []*Node{tree, written} {
+			result, err := DeconvolveTree(bulk, c, tree, nil, opts.Options)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if proportions[i], err = result.Proportions.Select(types, nil); err != nil {
+				t.Fatal(err)
+			}
+		}
+		close(t, "proportions", proportions[0].Data, proportions[1].Data, 1e-9, 0)
 	}
 }
 
