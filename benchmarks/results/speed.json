@@ -1,0 +1,278 @@
+{
+ "small": {
+  "cells": 1000,
+  "genes": 3000,
+  "cell_types": 6,
+  "expressed": 0.141,
+  "versions": {
+   "R": {
+    "seconds": {
+     "tree": 4.338,
+     "others": 11.033,
+     "discover": 3.748
+    },
+    "memory_mb": 869,
+    "same_tree_as_r": true,
+    "same_markers_as_r": true,
+    "tree_difference_with_r": 0.0,
+    "tree_error": 0.019,
+    "others_difference_with_r": 0.0,
+    "others_error": 0.005
+   },
+   "Python": {
+    "seconds": {
+     "tree": 0.1227,
+     "others": 0.2249,
+     "discover": 0.0805
+    },
+    "memory_mb": 277,
+    "same_tree_as_r": true,
+    "same_markers_as_r": true,
+    "tree_difference_with_r": 1.3700846013264822e-14,
+    "tree_error": 0.019,
+    "others_difference_with_r": 8.459986183817492e-14,
+    "others_error": 0.005
+   },
+   "Go, 1 thread": {
+    "seconds": {
+     "tree": 0.0361,
+     "others": 0.0721,
+     "discover": 0.0169
+    },
+    "memory_mb": 23,
+    "same_tree_as_r": true,
+    "same_markers_as_r": true,
+    "tree_difference_with_r": 1.6899676102966055e-14,
+    "tree_error": 0.019,
+    "others_difference_with_r": 6.009949482521648e-14,
+    "others_error": 0.005
+   },
+   "Go": {
+    "seconds": {
+     "tree": 0.0203,
+     "others": 0.0446,
+     "discover": 0.0093
+    },
+    "memory_mb": 27,
+    "same_tree_as_r": true,
+    "same_markers_as_r": true,
+    "tree_difference_with_r": 1.6899676102966055e-14,
+    "tree_error": 0.019,
+    "others_difference_with_r": 6.009949482521648e-14,
+    "others_error": 0.005
+   },
+   "Rust, 1 thread": {
+    "seconds": {
+     "tree": 0.0304,
+     "others": 0.0562,
+     "discover": 0.0141
+    },
+    "memory_mb": 21,
+    "same_tree_as_r": true,
+    "same_markers_as_r": true,
+    "tree_difference_with_r": 1.6899676102966055e-14,
+    "tree_error": 0.019,
+    "others_difference_with_r": 6.009949482521648e-14,
+    "others_error": 0.005
+   },
+   "Rust": {
+    "seconds": {
+     "tree": 0.0145,
+     "others": 0.033,
+     "discover": 0.0087
+    },
+    "memory_mb": 19,
+    "same_tree_as_r": true,
+    "same_markers_as_r": true,
+    "tree_difference_with_r": 1.6899676102966055e-14,
+    "tree_error": 0.019,
+    "others_difference_with_r": 6.009949482521648e-14,
+    "others_error": 0.005
+   }
+  }
+ },
+ "medium": {
+  "cells": 3000,
+  "genes": 6000,
+  "cell_types": 9,
+  "expressed": 0.143,
+  "versions": {
+   "R": {
+    "seconds": {
+     "tree": 20.826,
+     "others": 57.086,
+     "discover": 21.914
+    },
+    "memory_mb": 1055,
+    "same_tree_as_r": true,
+    "same_markers_as_r": true,
+    "tree_difference_with_r": 0.0,
+    "tree_error": 0.0153,
+    "others_difference_with_r": 0.0,
+    "others_error": 0.0027
+   },
+   "Python": {
+    "seconds": {
+     "tree": 0.6248,
+     "others": 1.2928,
+     "discover": 0.457
+    },
+    "memory_mb": 456,
+    "same_tree_as_r": true,
+    "same_markers_as_r": true,
+    "tree_difference_with_r": 9.400466516318318e-15,
+    "tree_error": 0.0153,
+    "others_difference_with_r": 8.729995892853282e-14,
+    "others_error": 0.0027
+   },
+   "Go, 1 thread": {
+    "seconds": {
+     "tree": 0.2158,
+     "others": 0.511,
+     "discover": 0.1017
+    },
+    "memory_mb": 150,
+    "same_tree_as_r": true,
+    "same_markers_as_r": true,
+    "tree_difference_with_r": 1.5699247457590104e-14,
+    "tree_error": 0.0153,
+    "others_difference_with_r": 3.1350009394026657e-13,
+    "others_error": 0.0027
+   },
+   "Go": {
+    "seconds": {
+     "tree": 0.0931,
+     "others": 0.3444,
+     "discover": 0.0466
+    },
+    "memory_mb": 150,
+    "same_tree_as_r": true,
+    "same_markers_as_r": true,
+    "tree_difference_with_r": 1.5699247457590104e-14,
+    "tree_error": 0.0153,
+    "others_difference_with_r": 3.1350009394026657e-13,
+    "others_error": 0.0027
+   },
+   "Rust, 1 thread": {
+    "seconds": {
+     "tree": 0.162,
+     "others": 0.35,
+     "discover": 0.0772
+    },
+    "memory_mb": 91,
+    "same_tree_as_r": true,
+    "same_markers_as_r": true,
+    "tree_difference_with_r": 1.5699247457590104e-14,
+    "tree_error": 0.0153,
+    "others_difference_with_r": 3.1350009394026657e-13,
+    "others_error": 0.0027
+   },
+   "Rust": {
+    "seconds": {
+     "tree": 0.0643,
+     "others": 0.2311,
+     "discover": 0.0397
+    },
+    "memory_mb": 94,
+    "same_tree_as_r": true,
+    "same_markers_as_r": true,
+    "tree_difference_with_r": 1.5699247457590104e-14,
+    "tree_error": 0.0153,
+    "others_difference_with_r": 3.1350009394026657e-13,
+    "others_error": 0.0027
+   }
+  }
+ },
+ "large": {
+  "cells": 8000,
+  "genes": 10000,
+  "cell_types": 12,
+  "expressed": 0.141,
+  "versions": {
+   "R": {
+    "seconds": {
+     "tree": 77.327,
+     "others": 228.098,
+     "discover": 85.442
+    },
+    "memory_mb": 2067,
+    "same_tree_as_r": true,
+    "same_markers_as_r": true,
+    "tree_difference_with_r": 0.0,
+    "tree_error": 0.0135,
+    "others_difference_with_r": 0.0,
+    "others_error": 0.0016
+   },
+   "Python": {
+    "seconds": {
+     "tree": 2.6582,
+     "others": 5.2637,
+     "discover": 1.9157
+    },
+    "memory_mb": 1186,
+    "same_tree_as_r": true,
+    "same_markers_as_r": true,
+    "tree_difference_with_r": 2.6506574712925612e-14,
+    "tree_error": 0.0135,
+    "others_difference_with_r": 1.498000942040667e-13,
+    "others_error": 0.0016
+   },
+   "Go, 1 thread": {
+    "seconds": {
+     "tree": 0.8435,
+     "others": 1.8329,
+     "discover": 0.3948
+    },
+    "memory_mb": 472,
+    "same_tree_as_r": true,
+    "same_markers_as_r": true,
+    "tree_difference_with_r": 3.9718228705964975e-14,
+    "tree_error": 0.0135,
+    "others_difference_with_r": 1.0135000477751177e-12,
+    "others_error": 0.0016
+   },
+   "Go": {
+    "seconds": {
+     "tree": 0.2177,
+     "others": 0.7368,
+     "discover": 0.1268
+    },
+    "memory_mb": 607,
+    "same_tree_as_r": true,
+    "same_markers_as_r": true,
+    "tree_difference_with_r": 3.9718228705964975e-14,
+    "tree_error": 0.0135,
+    "others_difference_with_r": 1.0135000477751177e-12,
+    "others_error": 0.0016
+   },
+   "Rust, 1 thread": {
+    "seconds": {
+     "tree": 0.6446,
+     "others": 1.2453,
+     "discover": 0.2715
+    },
+    "memory_mb": 365,
+    "same_tree_as_r": true,
+    "same_markers_as_r": true,
+    "tree_difference_with_r": 3.9718228705964975e-14,
+    "tree_error": 0.0135,
+    "others_difference_with_r": 1.0135000477751177e-12,
+    "others_error": 0.0016
+   },
+   "Rust": {
+    "seconds": {
+     "tree": 0.1673,
+     "others": 0.5281,
+     "discover": 0.1027
+    },
+    "memory_mb": 365,
+    "same_tree_as_r": true,
+    "same_markers_as_r": true,
+    "tree_difference_with_r": 3.9718228705964975e-14,
+    "tree_error": 0.0135,
+    "others_difference_with_r": 1.0135000477751177e-12,
+    "others_error": 0.0016
+   }
+  }
+ }
+}

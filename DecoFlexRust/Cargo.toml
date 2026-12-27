@@ -1,0 +1,11 @@
+[package]
+name = "decoflex"
+version = "0.1.0"
+edition = "2021"
+rust-version = "1.79"
+description = "Tree-guided cell type deconvolution of bulk data with single-cell references"
+license = "GPL-3.0-or-later"
+repository = "https://github.com/crhisto/DecoFlex"
+
+[dependencies]
+nmmflex = { git = "https://github.com/crhisto/NMMFlex", rev = "7852dc6155a613866a331392b7dda6247214bbc9" }

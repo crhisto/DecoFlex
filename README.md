@@ -1,5 +1,8 @@
 [![R-CMD-check](https://github.com/crhisto/DecoFlex/actions/workflows/r_check.yaml/badge.svg)](https://github.com/crhisto/DecoFlex/actions/workflows/r_check.yaml)
 [![test-coverage](https://github.com/crhisto/DecoFlex/actions/workflows/test-coverage.yaml/badge.svg)](https://github.com/crhisto/DecoFlex/actions/workflows/test-coverage.yaml)
+[![Python](https://github.com/crhisto/DecoFlex/actions/workflows/python.yml/badge.svg)](https://github.com/crhisto/DecoFlex/actions/workflows/python.yml)
+[![Go](https://github.com/crhisto/DecoFlex/actions/workflows/go.yml/badge.svg)](https://github.com/crhisto/DecoFlex/actions/workflows/go.yml)
+[![Rust](https://github.com/crhisto/DecoFlex/actions/workflows/rust.yml/badge.svg)](https://github.com/crhisto/DecoFlex/actions/workflows/rust.yml)
 
 <!-- Diagram with NMMFlex -->
 <br />
@@ -9,7 +12,7 @@
 
 # DecoFlex
 
-DecoFlex is an innovative deconvolution method for Omic data, implemented as DecoFlexR in R and presented as an R package.
+DecoFlex is an innovative deconvolution method for Omic data. DecoFlexR, the R package, is the reference version, and there are also versions in Python, Go and Rust.
 
 
 ## Overview
@@ -22,7 +25,26 @@ DecoFlexR is a versatile tool that uses a unique deconvolution method to parse O
     <img src="images/DecoFlexR.png" alt="Logo" width="300" height="150">
 </div>
 
+## Languages
+
+The same method is available in several languages. The versions in Python, Go and Rust are tested against the results of the R package, and do not need R.
+
+| Language | Where | When to use it |
+|---|---|---|
+| R | [DecoFlexR](DecoFlexR) | The reference version, with every feature and the plots. The rest of this page is about it. |
+| Python | [DecoFlexPy](DecoFlexPy) | With `AnnData` objects and the Python tools for single cells. |
+| Go | [DecoFlexGo](DecoFlexGo) | As a command, or inside Go programs. |
+| Rust | [DecoFlexRust](DecoFlexRust) | As a command, or inside Rust programs. The fastest version. |
+
+- [Benchmarks](BENCHMARKS.md): speed, memory and results of the four versions.
+- [To-do list](TODO.md): what the other versions do not have yet.
+- [Reference cases](reference_cases): the results of R that the other versions have to reproduce.
+
+All of them run on [NMMFlex](https://github.com/crhisto/NMMFlex), each one on the version of its language, except R, which uses the Python one.
+
 ## Prerequisite Setup
+
+These steps are for the R package. The other versions have their own instructions in the folder of each [language](#languages).
 
 Before installing the `DecoFlex` package, there are several steps required to prepare your system with the necessary environments and dependencies. Follow the instructions below for the smooth installation of the `DecoFlex` package.
 
@@ -450,6 +472,8 @@ The project has a CI pipeline configured in GitHub Actions using [Tidyverse R ac
 4. **Calculate Test Coverage**: Measures the test coverage of the project to assess code quality.
 
 In all cases it doesn't generate vignettes or manual
+
+The versions in Python, Go and Rust have a pipeline each, which checks the code and runs the tests with the oldest and the newest supported versions of the language.
 
 ## Citing our Work
 If this NMMF implementation proves valuable for your research or projects, we kindly ask you to cite our work in your publications, as per the following:

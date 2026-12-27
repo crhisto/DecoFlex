@@ -1,0 +1,37 @@
+[build-system]
+requires = ["setuptools>=64"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "decoflex"
+version = "0.1.0"
+description = "Tree-guided cell type deconvolution of bulk data with single-cell references"
+readme = "README.md"
+requires-python = ">=3.9"
+license = { text = "GPL-3.0-or-later" }
+authors = [{ name = "Crhistian Cardona" }]
+dependencies = [
+    "anndata>=0.9",
+    "numpy>=1.24.3",
+    "pandas>=2.0.2",
+    "scipy>=1.10.1",
+    "NMMFlex @ git+https://github.com/crhisto/NMMFlex.git@7852dc6155a613866a331392b7dda6247214bbc9#subdirectory=NMMFlexPy",
+]
+
+[project.optional-dependencies]
+dev = ["pytest>=7.3", "pytest-cov>=4.1", "ruff>=0.5"]
+
+[project.urls]
+Homepage = "https://github.com/crhisto/DecoFlex"
+
+[tool.setuptools.packages.find]
+where = ["src"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+
+[tool.ruff]
+target-version = "py39"
+
+[tool.ruff.lint]
+select = ["B", "E", "F", "I", "UP"]
