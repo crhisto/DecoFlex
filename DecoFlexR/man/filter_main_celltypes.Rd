@@ -17,14 +17,14 @@ filter_main_celltypes(
 )
 }
 \arguments{
-\item{single_cell_data_exp}{A data frame or matrix containing single-cell
-expression data.}
+\item{single_cell_data_exp}{An ExpressionSet with the single cell data:
+genes in rows and cells in columns. See getESET() to create it.}
 
 \item{reference_celltypes_top}{A list of reference cell types to be used for
 marker identification.}
 
-\item{group_clusters_var}{A string or variable indicating the clusters for
-each cell.}
+\item{group_clusters_var}{A string with the variable of
+single_cell_data_exp that has the group or cell type of each cell.}
 
 \item{use_min_cor_strategy}{A logical value indicating whether to use the
 minimum correlation strategy. Default is TRUE.}

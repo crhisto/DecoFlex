@@ -22,56 +22,73 @@ run_deconvolution_tree_guided_recursive(
   param.p_val_adj = 0.05,
   test.use.value = "wilcox",
   marker_strategy = "keep_default_values",
+  ordering_strategy = "pvalue_foldchange",
   minimum_markers = 4,
+  percentile_markers = NULL,
   min_delta_cor_threshold = 0.05,
+  percentile_markers.min_corr = NULL,
+  max_iterations = 10000,
+  delta_threshold = 1e-10,
+  markers.clusters.parameter = NULL,
+  use_global_makers = FALSE,
+  global_markers_object = NULL,
+  reference_type = "basis.mvw",
   shared_level_markers = NULL,
+  include_other_branches = FALSE,
+  tree_information = NULL,
   verbose = FALSE
 )
 }
 \arguments{
-\item{result_deco_top}{A list representing the result of deconvolution at
-the top level of the hierarchy. If NULL (default), the function
-starts at the root of the tree.}
+\item{result_deco_top}{The proportions of the group of the level above
+that this level separates, one for each sample. The function sets it
+when it calls itself. If NULL (default), it starts at the root of the
+tree.}
 
-\item{bulk_data}{The bulk data on which the deconvolution needs to be
-performed.}
+\item{bulk_data}{A matrix or data frame with the bulk data: genes in rows
+and samples in columns. It must have the same scale as the single cell
+data, so do not combine counts with log values.}
 
-\item{true_proportions}{An optional matrix representing the true proportions
-of cell types. This can be used to calculate the accuracy of
-the deconvolution. If NULL (default), the accuracy calculation is skipped.}
+\item{true_proportions}{A data frame with the true proportions, if they
+are known: samples in rows and cell types in columns. It is used to
+calculate the performance of each level. Default is NULL.}
 
-\item{single_cell_data_exp}{A data frame representing single cell expression
-data, used to guide the deconvolution process.}
+\item{single_cell_data_exp}{An ExpressionSet with the single cell data:
+genes in rows and cells in columns. See getESET() to create it.}
 
-\item{sub_clusters_var}{A string representing the variable in
-single_cell_data_exp which indicates sub-clusters.}
+\item{sub_clusters_var}{A string with the variable of
+single_cell_data_exp that has the cell type of each cell.}
 
-\item{hierarchy}{A list structure describing the hierarchy of cell type
-clustering.}
+\item{hierarchy}{A list with the root of the tree. Each node has the
+elements tree_level (0 for the root), leaf_number, celltype_list and
+next_level_clustering, a list with the nodes below or NULL. A node can
+also have deconvolute = FALSE, to stop there, and a list called
+parameters with its own param.logfc.threshold, param.p_val_adj,
+minimum_markers, min_delta_cor_threshold or markers.clusters.parameter,
+which are also used in the nodes below. See
+calculate_best_cluster_global() to create the tree from the data.}
 
-\item{sample}{A string representing the sample name.}
+\item{sample}{A string with the variable of single_cell_data_exp that has
+the sample (subject) of each cell.}
 
 \item{use_min_cor_strategy}{A boolean indicating whether to use the minimum
 correlation strategy during the marker calculation phase. Default is TRUE.}
 
-\item{delete_shared_level_markers}{A boolean indicating whether to delete
-shared level markers during the marker calculation phase.
-Default is FALSE.}
+\item{delete_shared_level_markers}{If TRUE, the markers shared by groups
+of the levels above are not used in the levels below. Default is FALSE.}
 
-\item{delete_shared_internal_markers}{A boolean indicating whether to delete
-shared internal markers during the marker calculation phase.
-Default is FALSE.}
+\item{delete_shared_internal_markers}{If TRUE, the markers shared by
+groups of the same level are not used. Default is FALSE.}
 
 \item{deconvolute_just_top}{A boolean indicating whether to perform
 deconvolution only at the top level. If TRUE (default is FALSE), the
 function stops after deconvoluting the top level and returns the result.}
 
-\item{deconvolute_top_hierarchy_limit}{An integer indicating the top
-hierarchy limit for deconvolution. Default is 1.}
+\item{deconvolute_top_hierarchy_limit}{Not used. See
+deconvolute_just_top, or deconvolute in hierarchy.}
 
-\item{filter_markers}{An optional list of markers to be used for filtering
-during the marker calculation phase. If NULL (default), no filtering is
-performed.}
+\item{filter_markers}{A vector of genes that must not be used as markers.
+Default is NULL.}
 
 \item{param.logfc.threshold}{A numeric value representing the log-fold-change
 threshold for marker calculation. Default is 2.0.}
@@ -79,23 +96,76 @@ threshold for marker calculation. Default is 2.0.}
 \item{param.p_val_adj}{A numeric value representing the adjusted p-value
 threshold for marker calculation. Default is 0.05.}
 
-\item{test.use.value}{A string indicating the statistical test to use for
-marker calculation. Default is 'wilcox'.}
+\item{test.use.value}{The test of Seurat::FindMarkers to use: 'wilcox'
+(default), 'bimod', 't', 'negbinom', 'poisson', 'LR' or 'MAST'. 'roc'
+and 'DESeq2' are not supported.}
 
-\item{marker_strategy}{An optional string representing the marker selection
-strategy. If NULL (default), a default strategy is used.}
+\item{marker_strategy}{What to do with the p-values that Seurat can not
+calculate: 'keep_default_values' (default, the same as NULL) skips those
+genes, 'convert_inf_to_zero' takes the missing p-values as zero, and
+'threshold_cut' uses a sample of the cells if the group is very big.}
 
-\item{minimum_markers}{The minimum number of marker genes to be selected,
-default is set to 4. This can be adjusted based on the analysis
-requirements.}
+\item{ordering_strategy}{The order of the markers of each group:
+'pvalue_foldchange' (default) orders by p-value and then by fold change.
+Any other value orders by fold change and then by p-value.}
 
-\item{min_delta_cor_threshold}{Minimum difference between the correlation of
-t and t-1 steps. The idea is to skip genes that have small changes in
-the correlation. For default it is a 5\%.}
+\item{minimum_markers}{Number of markers of each group that are always
+used by the minimum correlation strategy, or all of them if a group has
+less. Default is 4.}
+
+\item{percentile_markers}{A value in (0, 1]. Only the markers of each
+group with a fold change of at least this percentile are used. It has no
+effect if use_min_cor_strategy is TRUE, see percentile_markers.min_corr
+for that case. Default is NULL, no selection.}
+
+\item{min_delta_cor_threshold}{How much a new marker has to reduce the
+correlation between the groups for the selection to be extended up to
+it. Default is 0.05.}
+
+\item{percentile_markers.min_corr}{A value in (0, 1]. If it is given, the
+minimum correlation strategy takes the markers up to the last one with a
+correlation inside this percentile, instead of up to the minimum.
+Default is NULL.}
+
+\item{max_iterations}{Maximum number of iterations of each deconvolution.
+Default is 10000.}
+
+\item{delta_threshold}{The deconvolution stops when the change of the
+divergence is lower than this value. Default is 1e-10.}
+
+\item{markers.clusters.parameter}{The markers to use instead of
+calculating them: a list like the result of calculate_markers(). Default
+is NULL.}
+
+\item{use_global_makers}{If TRUE, a level that separates final cell types
+selects its markers from the ones found when all the cell types of the
+tree are compared, instead of the ones of its own level. It needs
+use_min_cor_strategy = TRUE. Default is FALSE.}
+
+\item{global_markers_object}{Markers of each cell type when all of them
+are compared. The recursive function sets it at the root of the tree.
+Default is NULL.}
+
+\item{reference_type}{The reference to use: 'basis.mvw' (default) divides
+each gene by its maximal variance between cell types before building the
+profiles, as SCDC does, and 'basis' does not. Only the second one keeps
+the scale of the genes of the bulk data.}
 
 \item{shared_level_markers}{Markers shared by the groups of the levels above,
 which are not used here if delete_shared_level_markers is TRUE. The function
 sets it when it calls itself. Default is NULL.}
+
+\item{include_other_branches}{If TRUE, the cell types of the other
+branches are added to the reference of each level below the root,
+together with the markers of all the cell types. The bulk data still has
+those cell types, so without them their expression is assigned to the
+groups of the level. The proportions of each level are then rescaled to
+its own groups. It is slower, since every deconvolution has all the cell
+types. Default is FALSE.}
+
+\item{tree_information}{The cell types and the markers of the whole tree,
+for include_other_branches. The function sets it at the root. Default is
+NULL.}
 
 \item{verbose}{A boolean indicating whether to print detailed messages during
 the execution of the function. Default is FALSE.}

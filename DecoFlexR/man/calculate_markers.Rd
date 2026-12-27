@@ -16,21 +16,27 @@ calculate_markers(
   param.logfc.threshold = 2,
   param.p_val_adj = 0.05,
   test.use.value = "wilcox",
+  ordering_strategy = "pvalue_foldchange",
   filter_markers = NULL,
   marker_strategy = "keep_default_values",
   minimum_markers = 4,
+  percentile_markers = NULL,
   min_delta_cor_threshold = 0.05,
+  percentile_markers.min_corr = NULL,
+  use_global_makers = FALSE,
+  global_markers_object = NULL,
   verbose = TRUE
 )
 }
 \arguments{
-\item{single_cell_data_exp}{A data frame or matrix containing the single cell
-data.}
+\item{single_cell_data_exp}{An ExpressionSet with the single cell data:
+genes in rows and cells in columns. See getESET() to create it.}
 
-\item{reference}{A data frame or matrix containing the reference data.}
+\item{reference}{A matrix with the reference: genes in rows and groups in
+columns. The markers are calculated for the groups in its columns.}
 
-\item{group_clusters_var}{The variable name of the group clusters in the
-\code{single_cell_data_exp}.}
+\item{group_clusters_var}{A string with the variable of
+single_cell_data_exp that has the group or cell type of each cell.}
 
 \item{use_min_cor_strategy}{Logical value indicating whether to use the
 minimum correlation strategy. This strategy is used to identify marker genes
@@ -53,29 +59,56 @@ uniqueness. Default is TRUE.}
 \item{p_value_attribute}{String indicating the attribute name of the p-value
 in the single cell data. Default is 'p_val_adj'.}
 
-\item{param.logfc.threshold}{Threshold for the log-fold change, determining
-the minimum acceptable change for a gene to be considered a marker.
-Default is 2.0.}
+\item{param.logfc.threshold}{Minimum log2 fold change of a marker. Seurat
+takes the values of single_cell_data_exp as they are, without
+normalization (except for test.use.value = 'MAST'), so the adequate
+threshold depends on their scale. Default is 2.0.}
 
 \item{param.p_val_adj}{Adjusted p-value threshold. This threshold is used to
 control the false discovery rate. Default is 0.05.}
 
-\item{test.use.value}{String indicating the statistical test used for
-identifying markers. Default is 'wilcox'.}
+\item{test.use.value}{The test of Seurat::FindMarkers to use: 'wilcox'
+(default), 'bimod', 't', 'negbinom', 'poisson', 'LR' or 'MAST'. 'roc'
+and 'DESeq2' are not supported.}
 
-\item{filter_markers}{A vector containing markers to be filtered out before
-the analysis. NULL by default.}
+\item{ordering_strategy}{The order of the markers of each group:
+'pvalue_foldchange' (default) orders by p-value and then by fold change.
+Any other value orders by fold change and then by p-value.}
 
-\item{marker_strategy}{Strategy used to select marker genes. This could be a
-specific algorithm or statistical method. NULL by default.}
+\item{filter_markers}{A vector of genes that must not be used as markers.
+Default is NULL.}
 
-\item{minimum_markers}{The minimum number of marker genes to be selected,
-default is set to 4. This can be adjusted based on the analysis
-requirements.}
+\item{marker_strategy}{What to do with the p-values that Seurat can not
+calculate: 'keep_default_values' (default, the same as NULL) skips those
+genes, 'convert_inf_to_zero' takes the missing p-values as zero, and
+'threshold_cut' uses a sample of the cells if the group is very big.}
 
-\item{min_delta_cor_threshold}{Minimum difference between the correlation of
-t and t-1 steps. The idea is to skip genes that have small changes in
-the correlation. For default it is a 5\%.}
+\item{minimum_markers}{Number of markers of each group that are always
+used by the minimum correlation strategy, or all of them if a group has
+less. Default is 4.}
+
+\item{percentile_markers}{A value in (0, 1]. Only the markers of each
+group with a fold change of at least this percentile are used. It has no
+effect if use_min_cor_strategy is TRUE, see percentile_markers.min_corr
+for that case. Default is NULL, no selection.}
+
+\item{min_delta_cor_threshold}{How much a new marker has to reduce the
+correlation between the groups for the selection to be extended up to
+it. Default is 0.05.}
+
+\item{percentile_markers.min_corr}{A value in (0, 1]. If it is given, the
+minimum correlation strategy takes the markers up to the last one with a
+correlation inside this percentile, instead of up to the minimum.
+Default is NULL.}
+
+\item{use_global_makers}{If TRUE, a level that separates final cell types
+selects its markers from the ones found when all the cell types of the
+tree are compared, instead of the ones of its own level. It needs
+use_min_cor_strategy = TRUE. Default is FALSE.}
+
+\item{global_markers_object}{Markers of each cell type when all of them
+are compared. The recursive function sets it at the root of the tree.
+Default is NULL.}
 
 \item{verbose}{Logical value indicating whether to display additional
 information during the function's execution. Default is TRUE.}

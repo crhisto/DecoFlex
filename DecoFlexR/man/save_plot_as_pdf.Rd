@@ -15,17 +15,16 @@ save_plot_as_pdf(
 \arguments{
 \item{plot_object}{The plot object to be saved.}
 
-\item{file_name}{String, the name of the file to save the plot as. It should
-not include the path or file extension.}
+\item{file_name}{String, the name of the file, with its extension.}
 
-\item{width.parameter}{Numeric, the width of the output PDF in inches.
-Optional, default is NULL.}
+\item{width.parameter}{Numeric, the width of the PDF in inches. Default
+is NULL, 7 inches.}
 
-\item{height.parameter}{Numeric, the height of the output PDF in inches.
-Optional, default is NULL.}
+\item{height.parameter}{Numeric, the height of the PDF in inches. Default
+is NULL, 7 inches.}
 
-\item{path}{String, the directory where the PDF should be saved. Optional,
-default is '/mnt_volumen/GIT_REPOSITORIES/MTF/results/'.}
+\item{path}{String, the directory where the PDF is saved. Default is
+NULL, the current working directory.}
 }
 \value{
 The function is used for its side effects of creating a PDF file and does not
@@ -35,10 +34,6 @@ return anything.
 This function saves a given plot object as a PDF file to a specific path.
 }
 \details{
-The function first checks whether a path was provided. If not, it uses a
-default path. Then, it opens a new PDF device, prints the 'plot_object' to
-this device, and then closes the device, which saves the plot to the
-specified file. The 'width.parameter' and 'height.parameter' arguments allow
-for control over the dimensions of the output PDF. If these are not provided,
-the PDF is created with the default dimensions.
+The function opens a new PDF device, prints the 'plot_object' to this device,
+and then closes the device, which saves the plot to the specified file.
 }

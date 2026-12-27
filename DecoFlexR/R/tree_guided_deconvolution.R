@@ -51,27 +51,32 @@
 #'
 #' @name run_deconvolution_simulation
 #'
-#' @param single_cell_data_exp A data frame representing the single cell data
-#'  for the deconvolution simulation.
-#' @param top_clusters_var A vector indicating the top clusters variables.
-#' @param top_clusters_list A list containing the top clusters.
-#' @param sub_clusters_var A vector indicating the sub clusters variables.
-#' @param sub_clusters_list A list containing the sub clusters.
-#' @param sample A numeric or integer value indicating the sample size for the
-#'  deconvolution simulation.
+#' @param single_cell_data_exp An ExpressionSet with the single cell data:
+#'  genes in rows and cells in columns. See getESET() to create it.
+#' @param top_clusters_var A string with the variable of
+#'  single_cell_data_exp that has the top cluster of each cell.
+#' @param top_clusters_list A vector with the names of the top clusters.
+#' @param sub_clusters_var A string with the variable of
+#'  single_cell_data_exp that has the cell type of each cell.
+#' @param sub_clusters_list A vector with the names of the cell types.
+#' @param sample A string with the variable of single_cell_data_exp that has
+#'  the sample (subject) of each cell.
 #' @param use_min_cor_strategy A boolean. If TRUE, the function uses minimum
 #'  correlation strategy. Default is FALSE.
 #' @param delete_shared_level_markers A boolean. If TRUE, shared level markers
 #'  will be deleted. Default is TRUE.
 #' @param delete_shared_internal_markers A boolean. If TRUE, shared internal
 #'  markers will be deleted. Default is TRUE.
-#' @param filter_markers A vector of markers to filter, or NULL. Default is NULL
+#' @param filter_markers A vector of genes that must not be used as markers.
+#'  Default is NULL.
 #' @param param.logfc.threshold A numeric value indicating the log fold change
 #'  threshold. Default is 2.0.
 #' @param param.p_val_adj A numeric value indicating the adjusted p-value
 #'  threshold. Default is 0.05.
-#' @param marker_strategy A character string specifying the marker strategy.
-#'  Default is 'keep_default_values'.
+#' @param marker_strategy What to do with the p-values that Seurat can not
+#'  calculate: 'keep_default_values' (default, the same as NULL) skips those
+#'  genes, 'convert_inf_to_zero' takes the missing p-values as zero, and
+#'  'threshold_cut' uses a sample of the cells if the group is very big.
 #' @param verbose A boolean. If TRUE, the function will print additional details
 #'  during the execution. Default is FALSE.
 #'
@@ -93,43 +98,21 @@ run_deconvolution_simulation <- function(single_cell_data_exp,
                                          marker_strategy ='keep_default_values',
                                          verbose = FALSE){
 
-  # In case I want I clean running.
-  if(verbose){
-    result_deco <- run_deconvolution_simulation_generic(
-      single_cell_data_exp = single_cell_data_exp,
-      top_clusters_var = top_clusters_var,
-      top_clusters_list = top_clusters_list,
-      sub_clusters_var = sub_clusters_var,
-      sub_clusters_list = sub_clusters_list,
-      sample = sample,
-      use_min_cor_strategy = use_min_cor_strategy,
-      delete_shared_level_markers = delete_shared_level_markers,
-      delete_shared_internal_markers = delete_shared_internal_markers,
-      filter_markers = filter_markers,
-      param.logfc.threshold = param.logfc.threshold,
-      param.p_val_adj = param.p_val_adj,
-      marker_strategy = marker_strategy,
-      verbose = verbose)
-
-  }else{
-    result_deco <- (run_deconvolution_simulation_generic(
-      single_cell_data_exp = single_cell_data_exp,
-      top_clusters_var = top_clusters_var,
-      top_clusters_list = top_clusters_list,
-      sub_clusters_var = sub_clusters_var,
-      sub_clusters_list = sub_clusters_list,
-      sample = sample,
-      use_min_cor_strategy = use_min_cor_strategy,
-      delete_shared_level_markers = delete_shared_level_markers,
-      delete_shared_internal_markers = delete_shared_internal_markers,
-      filter_markers = filter_markers,
-      param.logfc.threshold = param.logfc.threshold,
-      param.p_val_adj = param.p_val_adj,
-      marker_strategy = marker_strategy,
-      verbose = verbose))
-  }
-
-  return(result_deco)
+  run_deconvolution_simulation_generic(
+    single_cell_data_exp = single_cell_data_exp,
+    top_clusters_var = top_clusters_var,
+    top_clusters_list = top_clusters_list,
+    sub_clusters_var = sub_clusters_var,
+    sub_clusters_list = sub_clusters_list,
+    sample = sample,
+    use_min_cor_strategy = use_min_cor_strategy,
+    delete_shared_level_markers = delete_shared_level_markers,
+    delete_shared_internal_markers = delete_shared_internal_markers,
+    filter_markers = filter_markers,
+    param.logfc.threshold = param.logfc.threshold,
+    param.p_val_adj = param.p_val_adj,
+    marker_strategy = marker_strategy,
+    verbose = verbose)
 }
 
 #' @title Check Acceptability of 'n' for 'head()' and 'tail()' Methods
@@ -175,27 +158,32 @@ checkHT <- function(n, d) {
 #'
 #' @name run_deconvolution_simulation_generic
 #'
-#' @param single_cell_data_exp A data frame representing the single cell data
-#'  for the deconvolution simulation.
-#' @param top_clusters_var A vector indicating the top clusters variables.
-#' @param top_clusters_list A list containing the top clusters.
-#' @param sub_clusters_var A vector indicating the sub clusters variables.
-#' @param sub_clusters_list A list containing the sub clusters.
-#' @param sample A numeric or integer value indicating the sample size for the
-#'  deconvolution simulation.
+#' @param single_cell_data_exp An ExpressionSet with the single cell data:
+#'  genes in rows and cells in columns. See getESET() to create it.
+#' @param top_clusters_var A string with the variable of
+#'  single_cell_data_exp that has the top cluster of each cell.
+#' @param top_clusters_list A vector with the names of the top clusters.
+#' @param sub_clusters_var A string with the variable of
+#'  single_cell_data_exp that has the cell type of each cell.
+#' @param sub_clusters_list A vector with the names of the cell types.
+#' @param sample A string with the variable of single_cell_data_exp that has
+#'  the sample (subject) of each cell.
 #' @param use_min_cor_strategy A boolean. If TRUE, the function uses minimum
 #'  correlation strategy. Default is FALSE.
 #' @param delete_shared_level_markers A boolean. If TRUE, shared level markers
 #'  will be deleted. Default is TRUE.
 #' @param delete_shared_internal_markers A boolean. If TRUE, shared internal
 #'  markers will be deleted. Default is TRUE.
-#' @param filter_markers A vector of markers to filter, or NULL. Default is NULL
+#' @param filter_markers A vector of genes that must not be used as markers.
+#'  Default is NULL.
 #' @param param.logfc.threshold A numeric value indicating the log fold change
 #'  threshold. Default is 2.0.
 #' @param param.p_val_adj A numeric value indicating the adjusted p-value
 #'  threshold. Default is 0.05.
-#' @param marker_strategy A character string specifying the marker strategy, or
-#'  NULL. Default is NULL.
+#' @param marker_strategy What to do with the p-values that Seurat can not
+#'  calculate: 'keep_default_values' (default, the same as NULL) skips those
+#'  genes, 'convert_inf_to_zero' takes the missing p-values as zero, and
+#'  'threshold_cut' uses a sample of the cells if the group is very big.
 #' @param verbose A boolean. If TRUE, the function will print additional details
 #'  during the execution. Default is FALSE.
 #'
@@ -225,13 +213,13 @@ run_deconvolution_simulation_generic <- function(
   # 1. calculate the simulated bulk data.
   pseudo.bulk.data <- generateBulk_allcells(single_cell_data_exp,
                                             ct.varname = sub_clusters_var,
-                                            sample = "sample",
+                                            sample = sample,
                                             ct.sub = NULL,
                                             verbose = verbose)
 
   # 2. Call the more generic function
   result_deco <- run_deconvolution_tree_guided(
-    bulk_data = data.frame(pseudo.bulk.data$pseudo_eset@assayData$exprs),
+    bulk_data = as.matrix(Biobase::exprs(pseudo.bulk.data$pseudo_eset)),
     single_cell_data_exp = single_cell_data_exp,
     top_clusters_var = top_clusters_var,
     top_clusters_list = top_clusters_list,
@@ -261,12 +249,15 @@ run_deconvolution_simulation_generic <- function(
 #' cell data. This function handles the first top node of the hierarchy and then
 #' send the rest to the recursive algorithm
 #'
-#' @param single_cell_data_exp A data frame that contains single cell expression
-#'  data.
-#' @param hierarchy A list that outlines the hierarchy of cell types.
-#' @param sub_clusters_var A variable that represents the subclusters in the
-#'  data.
-#' @param sample A variable that represents the samples in the data.
+#' @param single_cell_data_exp An ExpressionSet with the single cell data:
+#'  genes in rows and cells in columns. See getESET() to create it.
+#' @param hierarchy A list with one element called 1, the root of the tree,
+#'  like tree_result of calculate_best_cluster_global(). See
+#'  run_deconvolution_tree_guided_recursive() for its structure.
+#' @param sub_clusters_var A string with the variable of
+#'  single_cell_data_exp that has the cell type of each cell.
+#' @param sample A string with the variable of single_cell_data_exp that has
+#'  the sample (subject) of each cell.
 #' @param use_min_cor_strategy A logical parameter indicating whether to use
 #'  minimum correlation strategy. Defaults to TRUE.
 #' @param delete_shared_level_markers A logical parameter indicating whether to
@@ -275,15 +266,20 @@ run_deconvolution_simulation_generic <- function(
 #'  to delete shared internal markers. Defaults to FALSE.
 #' @param deconvolute_just_top A logical parameter indicating whether to only
 #'  deconvolute top. Defaults to FALSE.
-#' @param filter_markers A parameter for specifying markers to filter, defaults
-#'  to NULL.
+#' @param filter_markers A vector of genes that must not be used as markers.
+#'  Default is NULL.
 #' @param param.logfc.threshold A numeric value specifying the threshold for
 #'  log fold change, defaults to 2.0.
 #' @param param.p_val_adj A numeric value specifying the threshold for adjusted
 #'  p-values, defaults to 0.05.
-#' @param marker_strategy Strategy for selecting markers, defaults to NULL.
+#' @param marker_strategy What to do with the p-values that Seurat can not
+#'  calculate: 'keep_default_values' (default, the same as NULL) skips those
+#'  genes, 'convert_inf_to_zero' takes the missing p-values as zero, and
+#'  'threshold_cut' uses a sample of the cells if the group is very big.
 #' @param verbose A logical parameter indicating whether to print detailed
 #'  messages during the execution of the function. Defaults to FALSE.
+#' @param ... Other arguments of run_deconvolution_tree_guided_recursive(),
+#'  such as minimum_markers or include_other_branches.
 #'
 #' @return A list containing the deconvolution result and the pseudo bulk data.
 #'
@@ -301,7 +297,8 @@ run_deconvolution_simulation_generic_recursive <- function(
     param.logfc.threshold = 2.0,
     param.p_val_adj = 0.05,
     marker_strategy = 'keep_default_values',
-    verbose = FALSE){
+    verbose = FALSE,
+    ...){
 
   # TODO: 0. Check the hierarchy object
 
@@ -316,12 +313,6 @@ run_deconvolution_simulation_generic_recursive <- function(
                                             ct.sub = NULL,
                                             verbose = verbose)
 
-  # First let's asign the column names (samples) again, just in case
-  # those start with a number; in that case R will add an X and everything
-  # will be wrong.
-  bulk_data.df <- data.frame(pseudo.bulk.data$pseudo_eset@assayData$exprs)
-  colnames(bulk_data.df) <- colnames(pseudo.bulk.data$pseudo_eset@assayData$exprs)
-
   # 2.Filter the original single cell data to have just the celltypes that are
   # needed for the process.
   single_cell_data_exp <-
@@ -329,24 +320,14 @@ run_deconvolution_simulation_generic_recursive <- function(
                          single_cell_data_exp[[sub_clusters_var]] %in%
                            hierarchy$`1`$celltype_list]
 
-  # 2.1. In case that I have just one sample, I need to be sure that the data
-  # frame is built.
-  true_proportions_parameter <- NULL
-  if(is.null(nrow(pseudo.bulk.data$truep))){
-    true_proportions_parameter <- data.frame(t(pseudo.bulk.data$truep))
-    rownames(true_proportions_parameter) <-
-      colnames(pseudo.bulk.data$pseudo_eset)
-  }else{
-    true_proportions_parameter <- as.data.frame.matrix(pseudo.bulk.data$truep)
-  }
-
   # 3. Call the more generic function. I send the next level of clustering
   # object to initiate the recursive process. :).
   # Also the top_proportion is null since it is the first level of the tree.
   result_deco <- run_deconvolution_tree_guided_recursive(
     result_deco_top = NULL,
-    bulk_data = bulk_data.df,
-    true_proportions = true_proportions_parameter[,hierarchy$`1`$celltype_list],
+    bulk_data = as.matrix(Biobase::exprs(pseudo.bulk.data$pseudo_eset)),
+    true_proportions = as.data.frame.matrix(
+      pseudo.bulk.data$truep)[, hierarchy$`1`$celltype_list],
     single_cell_data_exp = single_cell_data_exp,
     sub_clusters_var = sub_clusters_var,
     hierarchy = hierarchy$`1`,
@@ -355,10 +336,12 @@ run_deconvolution_simulation_generic_recursive <- function(
     delete_shared_level_markers = delete_shared_level_markers,
     delete_shared_internal_markers = delete_shared_internal_markers,
     deconvolute_just_top = deconvolute_just_top,
+    filter_markers = filter_markers,
     param.logfc.threshold = param.logfc.threshold,
     param.p_val_adj = param.p_val_adj,
     marker_strategy = marker_strategy,
-    verbose = verbose)
+    verbose = verbose,
+    ...)
 
   # 4. Return the results.
   return(list(result_deco = result_deco, pseudo.bulk.data = pseudo.bulk.data))
@@ -375,54 +358,102 @@ run_deconvolution_simulation_generic_recursive <- function(
 #' identifies clusters, calculates markers, performs deconvolution, and
 #' propagates the information back to guide the deconvolution at the next level.
 #'
-#' @param result_deco_top A list representing the result of deconvolution at
-#'  the top level of the hierarchy. If NULL (default), the function
-#'  starts at the root of the tree.
-#' @param bulk_data The bulk data on which the deconvolution needs to be
-#'  performed.
-#' @param true_proportions An optional matrix representing the true proportions
-#'  of cell types. This can be used to calculate the accuracy of
-#'  the deconvolution. If NULL (default), the accuracy calculation is skipped.
-#' @param single_cell_data_exp A data frame representing single cell expression
-#'  data, used to guide the deconvolution process.
-#' @param sub_clusters_var A string representing the variable in
-#'  single_cell_data_exp which indicates sub-clusters.
-#' @param hierarchy A list structure describing the hierarchy of cell type
-#'  clustering.
-#' @param sample A string representing the sample name.
+#' @param result_deco_top The proportions of the group of the level above
+#'  that this level separates, one for each sample. The function sets it
+#'  when it calls itself. If NULL (default), it starts at the root of the
+#'  tree.
+#' @param bulk_data A matrix or data frame with the bulk data: genes in rows
+#'  and samples in columns. It must have the same scale as the single cell
+#'  data, so do not combine counts with log values.
+#' @param true_proportions A data frame with the true proportions, if they
+#'  are known: samples in rows and cell types in columns. It is used to
+#'  calculate the performance of each level. Default is NULL.
+#' @param single_cell_data_exp An ExpressionSet with the single cell data:
+#'  genes in rows and cells in columns. See getESET() to create it.
+#' @param sub_clusters_var A string with the variable of
+#'  single_cell_data_exp that has the cell type of each cell.
+#' @param hierarchy A list with the root of the tree. Each node has the
+#'  elements tree_level (0 for the root), leaf_number, celltype_list and
+#'  next_level_clustering, a list with the nodes below or NULL. A node can
+#'  also have deconvolute = FALSE, to stop there, and a list called
+#'  parameters with its own param.logfc.threshold, param.p_val_adj,
+#'  minimum_markers, min_delta_cor_threshold or markers.clusters.parameter,
+#'  which are also used in the nodes below. See
+#'  calculate_best_cluster_global() to create the tree from the data.
+#' @param sample A string with the variable of single_cell_data_exp that has
+#'  the sample (subject) of each cell.
 #' @param use_min_cor_strategy A boolean indicating whether to use the minimum
 #'  correlation strategy during the marker calculation phase. Default is TRUE.
-#' @param delete_shared_level_markers A boolean indicating whether to delete
-#'  shared level markers during the marker calculation phase.
-#' Default is FALSE.
-#' @param delete_shared_internal_markers A boolean indicating whether to delete
-#'  shared internal markers during the marker calculation phase.
-#'  Default is FALSE.
+#' @param delete_shared_level_markers If TRUE, the markers shared by groups
+#'  of the levels above are not used in the levels below. Default is FALSE.
+#' @param delete_shared_internal_markers If TRUE, the markers shared by
+#'  groups of the same level are not used. Default is FALSE.
 #' @param deconvolute_just_top A boolean indicating whether to perform
 #'  deconvolution only at the top level. If TRUE (default is FALSE), the
 #'  function stops after deconvoluting the top level and returns the result.
-#' @param deconvolute_top_hierarchy_limit An integer indicating the top
-#'  hierarchy limit for deconvolution. Default is 1.
-#' @param filter_markers An optional list of markers to be used for filtering
-#'  during the marker calculation phase. If NULL (default), no filtering is
-#'  performed.
+#' @param deconvolute_top_hierarchy_limit Not used. See
+#'  deconvolute_just_top, or deconvolute in hierarchy.
+#' @param filter_markers A vector of genes that must not be used as markers.
+#'  Default is NULL.
 #' @param param.logfc.threshold A numeric value representing the log-fold-change
 #'  threshold for marker calculation. Default is 2.0.
 #' @param param.p_val_adj A numeric value representing the adjusted p-value
 #'  threshold for marker calculation. Default is 0.05.
-#' @param test.use.value A string indicating the statistical test to use for
-#'  marker calculation. Default is 'wilcox'.
-#' @param marker_strategy An optional string representing the marker selection
-#'  strategy. If NULL (default), a default strategy is used.
-#' @param minimum_markers The minimum number of marker genes to be selected,
-#'  default is set to 4. This can be adjusted based on the analysis
-#'  requirements.
-#' @param min_delta_cor_threshold Minimum difference between the correlation of
-#'  t and t-1 steps. The idea is to skip genes that have small changes in
-#'  the correlation. For default it is a 5%.
+#' @param test.use.value The test of Seurat::FindMarkers to use: 'wilcox'
+#'  (default), 'bimod', 't', 'negbinom', 'poisson', 'LR' or 'MAST'. 'roc'
+#'  and 'DESeq2' are not supported.
+#' @param marker_strategy What to do with the p-values that Seurat can not
+#'  calculate: 'keep_default_values' (default, the same as NULL) skips those
+#'  genes, 'convert_inf_to_zero' takes the missing p-values as zero, and
+#'  'threshold_cut' uses a sample of the cells if the group is very big.
+#' @param ordering_strategy The order of the markers of each group:
+#'  'pvalue_foldchange' (default) orders by p-value and then by fold change.
+#'  Any other value orders by fold change and then by p-value.
+#' @param minimum_markers Number of markers of each group that are always
+#'  used by the minimum correlation strategy, or all of them if a group has
+#'  less. Default is 4.
+#' @param percentile_markers A value in (0, 1]. Only the markers of each
+#'  group with a fold change of at least this percentile are used. It has no
+#'  effect if use_min_cor_strategy is TRUE, see percentile_markers.min_corr
+#'  for that case. Default is NULL, no selection.
+#' @param min_delta_cor_threshold How much a new marker has to reduce the
+#'  correlation between the groups for the selection to be extended up to
+#'  it. Default is 0.05.
+#' @param percentile_markers.min_corr A value in (0, 1]. If it is given, the
+#'  minimum correlation strategy takes the markers up to the last one with a
+#'  correlation inside this percentile, instead of up to the minimum.
+#'  Default is NULL.
+#' @param max_iterations Maximum number of iterations of each deconvolution.
+#'  Default is 10000.
+#' @param delta_threshold The deconvolution stops when the change of the
+#'  divergence is lower than this value. Default is 1e-10.
+#' @param markers.clusters.parameter The markers to use instead of
+#'  calculating them: a list like the result of calculate_markers(). Default
+#'  is NULL.
+#' @param use_global_makers If TRUE, a level that separates final cell types
+#'  selects its markers from the ones found when all the cell types of the
+#'  tree are compared, instead of the ones of its own level. It needs
+#'  use_min_cor_strategy = TRUE. Default is FALSE.
+#' @param global_markers_object Markers of each cell type when all of them
+#'  are compared. The recursive function sets it at the root of the tree.
+#'  Default is NULL.
+#' @param reference_type The reference to use: 'basis.mvw' (default) divides
+#'  each gene by its maximal variance between cell types before building the
+#'  profiles, as SCDC does, and 'basis' does not. Only the second one keeps
+#'  the scale of the genes of the bulk data.
 #' @param shared_level_markers Markers shared by the groups of the levels above,
 #'  which are not used here if delete_shared_level_markers is TRUE. The function
 #'  sets it when it calls itself. Default is NULL.
+#' @param include_other_branches If TRUE, the cell types of the other
+#'  branches are added to the reference of each level below the root,
+#'  together with the markers of all the cell types. The bulk data still has
+#'  those cell types, so without them their expression is assigned to the
+#'  groups of the level. The proportions of each level are then rescaled to
+#'  its own groups. It is slower, since every deconvolution has all the cell
+#'  types. Default is FALSE.
+#' @param tree_information The cell types and the markers of the whole tree,
+#'  for include_other_branches. The function sets it at the root. Default is
+#'  NULL.
 #' @param verbose A boolean indicating whether to print detailed messages during
 #'  the execution of the function. Default is FALSE.
 #'
@@ -463,10 +494,9 @@ run_deconvolution_tree_guided_recursive <- function(
     global_markers_object = NULL,
     reference_type = 'basis.mvw',
     shared_level_markers = NULL,
+    include_other_branches = FALSE,
+    tree_information = NULL,
     verbose = FALSE){
-
-  message(paste0('run_deconvolution_tree_guided_recursive - Verbose: ',
-                 verbose))
 
   # Let's begin with a basic validation about the samples names staring with #
   current_columns <- unique(single_cell_data_exp[[sample]])
@@ -493,7 +523,7 @@ run_deconvolution_tree_guided_recursive <- function(
   if(!is.null(hierarchy$parameters$param.logfc.threshold)){
     param.logfc.threshold.use <- hierarchy$parameters$param.logfc.threshold
     message('Using param.logfc.threshold from object hierarchy: ',
-            param.logfc.threshold)
+            param.logfc.threshold.use)
   }
 
   param.p_val_adj.use <- param.p_val_adj
@@ -507,14 +537,14 @@ run_deconvolution_tree_guided_recursive <- function(
   if(!is.null(hierarchy$parameters$minimum_markers)){
     minimum_markers.use <- hierarchy$parameters$minimum_markers
     message('Using minimum_markers from object hierarchy: ',
-            minimum_markers)
+            minimum_markers.use)
   }
 
   min_delta_cor_threshold.use <- min_delta_cor_threshold
   if(!is.null(hierarchy$parameters$min_delta_cor_threshold)){
     min_delta_cor_threshold.use <- hierarchy$parameters$min_delta_cor_threshold
     message('Using min_delta_cor_threshold from object hierarchy: ',
-            min_delta_cor_threshold)
+            min_delta_cor_threshold.use)
   }
 
   markers.clusters.parameter.use <- markers.clusters.parameter
@@ -544,10 +574,13 @@ run_deconvolution_tree_guided_recursive <- function(
     top_clusters_var <- sub_clusters_var
   }
 
-  # First I have to calculate the globla markers
-  if(hierarchy$tree_level == "0"){
+  # First I have to calculate the global markers, in case they are used below.
+  if(hierarchy$tree_level == "0" &&
+     (use_global_makers || include_other_branches)){
 
-    message('Calculating global markers...')
+    if(verbose){
+      message('Calculating global markers...')
+    }
     # 1. Create the reference for the top clustering configuration
     reference_w.global.cluster <- decoflex_build_cell_reference(
       x = single_cell_data_exp,
@@ -579,8 +612,9 @@ run_deconvolution_tree_guided_recursive <- function(
       verbose = verbose)
 
     global_markers_object <- markers.global.clusters.object$list_markers
-  }else{
-    message('Keeping the global_markers_object from the parameter.')
+    tree_information <- list(
+      celltypes = hierarchy$celltype_list,
+      markers = markers.global.clusters.object$total_markers)
   }
 
 
@@ -626,15 +660,49 @@ run_deconvolution_tree_guided_recursive <- function(
   markers.top.clusters <- markers.top.clusters.object$total_markers
   list.top.marker <- markers.top.clusters.object$list_markers
 
+  # 2.2. The bulk data still has the cell types of the other branches. Without
+  # them in the reference, their expression is assigned to the groups of this
+  # level.
+  reference_deconvolution <- reference_w.top.cluster$basis
+  other_celltypes <- setdiff(tree_information$celltypes,
+                             hierarchy$celltype_list)
+  add_other_branches <- include_other_branches && length(other_celltypes) > 0
+  if(add_other_branches){
+    celltypes <- as.character(single_cell_data_exp[[sub_clusters_var]])
+    single_cell_data_exp[['group_or_other']] <- ifelse(
+      celltypes %in% other_celltypes,
+      celltypes,
+      as.character(single_cell_data_exp[[top_clusters_var]]))
+    reference_deconvolution <- decoflex_build_cell_reference(
+      x = single_cell_data_exp,
+      ct.sub = c(top_clusters_list, other_celltypes),
+      ct.varname = 'group_or_other',
+      sample = sample,
+      reference_type = reference_type,
+      verbose = verbose)$basis
+    markers.top.clusters <- union(markers.top.clusters,
+                                  tree_information$markers)
+  }
+
   # 3. Run de deconvolution of the top clusters using the markers genes for the
   # top clusters.
   result_deco_top_cluster <- run_standard_deconvolution(
     bulk_data_x = bulk_data,
-    references_w = reference_w.top.cluster$basis,
+    references_w = reference_deconvolution,
     markers = markers.top.clusters,
     max_iterations = max_iterations,
     delta_threshold = delta_threshold,
     verbose = verbose)
+
+  # The proportions of this level are relative to its own groups. If none of
+  # them is found in a sample, they share the proportion of the level above.
+  if(add_other_branches){
+    h <- as.matrix(result_deco_top_cluster$h)[top_clusters_list, ,
+                                              drop = FALSE]
+    h[, colSums(h) == 0] <- 1
+    result_deco_top_cluster$h <- as.data.frame(
+      sweep(h, MARGIN = 2, colSums(h), `/`))
+  }
 
   # 3. Run the proportion back propagation with respect to the top proportions
   # and the current level-leaf If this is Null, is because the current process
@@ -706,6 +774,7 @@ run_deconvolution_tree_guided_recursive <- function(
         sample = sample,
         param.logfc.threshold = param.logfc.threshold.use,
         param.p_val_adj = param.p_val_adj.use,
+        test.use.value = test.use.value,
         marker_strategy = marker_strategy,
         minimum_markers = minimum_markers.use,
         percentile_markers = percentile_markers,
@@ -816,6 +885,9 @@ run_deconvolution_tree_guided_recursive <- function(
         percentile_markers.min_corr = percentile_markers.min_corr,
         use_global_makers = use_global_makers,
         global_markers_object = global_markers_object,
+        reference_type = reference_type,
+        include_other_branches = include_other_branches,
+        tree_information = tree_information,
         verbose = verbose)
 
     }else if(length(subclusters_list) == 1){
@@ -828,7 +900,8 @@ run_deconvolution_tree_guided_recursive <- function(
       # I create manually the object expected for a normal deconvolution
       # getting the same proportions of the top clustering rescaled but
       # just for the current clustering.
-      proportions_one_celltype <- back_propagation_proportions_top[top_cluster,]
+      proportions_one_celltype <-
+        back_propagation_proportions_top[top_cluster, , drop = FALSE]
 
       # Since the top proportion has a length of 1, it also has the name of the
       # top cluster, therefore I need to rename it with a more deep cluster,
@@ -870,8 +943,11 @@ run_deconvolution_tree_guided_recursive <- function(
         verbose = verbose)
 
   }else{
-    message('Current process corresponding to a final leaf. Not back ',
-            'propagation detailed activated, therefore I will put the top one.')
+    if(verbose){
+      message('Current process corresponding to a final leaf. Not back ',
+              'propagation detailed activated, therefore I will put the top ',
+              'one.')
+    }
     back_propagation_proportions_top_detailed = back_propagation_proportions_top
   }
 
@@ -890,53 +966,60 @@ run_deconvolution_tree_guided_recursive <- function(
 #' This function return multiple objects with the OMiC marker selection method,
 #' result, such you can visualize how the marker genes for each celltype has
 #' been selected. Its the same function implemented in the initial part of the
-#' function: run_deconvolution_tree_guided_recursive.
+#' function: run_deconvolution_tree_guided_recursive. Only the level of the given
+#' node is analyzed.
 #'
-#' @param result_deco_top A list representing the result of deconvolution at
-#'  the top level of the hierarchy. If NULL (default), the function
-#'  starts at the root of the tree.
-#' @param bulk_data The bulk data on which the deconvolution needs to be
-#'  performed.
-#' @param true_proportions An optional matrix representing the true proportions
-#'  of cell types. This can be used to calculate the accuracy of
-#'  the deconvolution. If NULL (default), the accuracy calculation is skipped.
-#' @param single_cell_data_exp A data frame representing single cell expression
-#'  data, used to guide the deconvolution process.
-#' @param sub_clusters_var A string representing the variable in
-#'  single_cell_data_exp which indicates sub-clusters.
-#' @param hierarchy A list structure describing the hierarchy of cell type
-#'  clustering.
-#' @param sample A string representing the sample name.
+#' @param result_deco_top Not used.
+#' @param bulk_data Not used.
+#' @param true_proportions Not used.
+#' @param single_cell_data_exp An ExpressionSet with the single cell data:
+#'  genes in rows and cells in columns. See getESET() to create it.
+#' @param sub_clusters_var A string with the variable of
+#'  single_cell_data_exp that has the cell type of each cell.
+#' @param hierarchy A node of the tree, whose groups are compared. See
+#'  run_deconvolution_tree_guided_recursive() for its structure.
+#' @param sample A string with the variable of single_cell_data_exp that has
+#'  the sample (subject) of each cell.
 #' @param use_min_cor_strategy A boolean indicating whether to use the minimum
 #'  correlation strategy during the marker calculation phase. Default is TRUE.
-#' @param delete_shared_level_markers A boolean indicating whether to delete
-#'  shared level markers during the marker calculation phase.
-#' Default is FALSE.
-#' @param delete_shared_internal_markers A boolean indicating whether to delete
-#'  shared internal markers during the marker calculation phase.
-#'  Default is FALSE.
-#' @param deconvolute_just_top A boolean indicating whether to perform
-#'  deconvolution only at the top level. If TRUE (default is FALSE), the
-#'  function stops after deconvoluting the top level and returns the result.
-#' @param deconvolute_top_hierarchy_limit An integer indicating the top
-#'  hierarchy limit for deconvolution. Default is 1.
-#' @param filter_markers An optional list of markers to be used for filtering
-#'  during the marker calculation phase. If NULL (default), no filtering is
-#'  performed.
+#' @param delete_shared_level_markers Not used, since only one level is
+#'  analyzed.
+#' @param delete_shared_internal_markers If TRUE, the markers shared by
+#'  groups of the level are not used. Default is FALSE.
+#' @param filter_markers A vector of genes that must not be used as markers.
+#'  Default is NULL.
 #' @param param.logfc.threshold A numeric value representing the log-fold-change
 #'  threshold for marker calculation. Default is 2.0.
 #' @param param.p_val_adj A numeric value representing the adjusted p-value
 #'  threshold for marker calculation. Default is 0.05.
-#' @param test.use.value A string indicating the statistical test to use for
-#'  marker calculation. Default is 'wilcox'.
-#' @param marker_strategy An optional string representing the marker selection
-#'  strategy. If NULL (default), a default strategy is used.
-#' @param minimum_markers The minimum number of marker genes to be selected,
-#'  default is set to 4. This can be adjusted based on the analysis
-#'  requirements.
-#' @param min_delta_cor_threshold Minimum difference between the correlation of
-#'  t and t-1 steps. The idea is to skip genes that have small changes in
-#'  the correlation. For default it is a 5%.
+#' @param test.use.value The test of Seurat::FindMarkers to use: 'wilcox'
+#'  (default), 'bimod', 't', 'negbinom', 'poisson', 'LR' or 'MAST'. 'roc'
+#'  and 'DESeq2' are not supported.
+#' @param marker_strategy What to do with the p-values that Seurat can not
+#'  calculate: 'keep_default_values' (default, the same as NULL) skips those
+#'  genes, 'convert_inf_to_zero' takes the missing p-values as zero, and
+#'  'threshold_cut' uses a sample of the cells if the group is very big.
+#' @param ordering_strategy The order of the markers of each group:
+#'  'pvalue_foldchange' (default) orders by p-value and then by fold change.
+#'  Any other value orders by fold change and then by p-value.
+#' @param minimum_markers Number of markers of each group that are always
+#'  used by the minimum correlation strategy, or all of them if a group has
+#'  less. Default is 4.
+#' @param percentile_markers A value in (0, 1]. Only the markers of each
+#'  group with a fold change of at least this percentile are used. It has no
+#'  effect if use_min_cor_strategy is TRUE, see percentile_markers.min_corr
+#'  for that case. Default is NULL, no selection.
+#' @param min_delta_cor_threshold How much a new marker has to reduce the
+#'  correlation between the groups for the selection to be extended up to
+#'  it. Default is 0.05.
+#' @param percentile_markers.min_corr A value in (0, 1]. If it is given, the
+#'  minimum correlation strategy takes the markers up to the last one with a
+#'  correlation inside this percentile, instead of up to the minimum.
+#'  Default is NULL.
+#' @param reference_type The reference to use: 'basis.mvw' (default) divides
+#'  each gene by its maximal variance between cell types before building the
+#'  profiles, as SCDC does, and 'basis' does not. Only the second one keeps
+#'  the scale of the genes of the bulk data.
 #' @param verbose A boolean indicating whether to print detailed messages during
 #'  the execution of the function. Default is FALSE.
 #'
@@ -969,9 +1052,6 @@ run_marker_selection_OMiC <- function(
     reference_type = 'basis.mvw',
     verbose = FALSE){
 
-  message(paste0('run_deconvolution_tree_guided_recursive - Verbose: ',
-                 verbose))
-
   # Let's begin with a basic validation about the samples names staring with #
   current_columns <- unique(single_cell_data_exp[[sample]])
   column_validation <- all(
@@ -997,7 +1077,7 @@ run_marker_selection_OMiC <- function(
   if(!is.null(hierarchy$parameters$param.logfc.threshold)){
     param.logfc.threshold.use <- hierarchy$parameters$param.logfc.threshold
     message('Using param.logfc.threshold from object hierarchy: ',
-            param.logfc.threshold)
+            param.logfc.threshold.use)
   }
 
   param.p_val_adj.use <- param.p_val_adj
@@ -1011,14 +1091,14 @@ run_marker_selection_OMiC <- function(
   if(!is.null(hierarchy$parameters$minimum_markers)){
     minimum_markers.use <- hierarchy$parameters$minimum_markers
     message('Using minimum_markers from object hierarchy: ',
-            minimum_markers)
+            minimum_markers.use)
   }
 
   min_delta_cor_threshold.use <- min_delta_cor_threshold
   if(!is.null(hierarchy$parameters$min_delta_cor_threshold)){
     min_delta_cor_threshold.use <- hierarchy$parameters$min_delta_cor_threshold
     message('Using min_delta_cor_threshold from object hierarchy: ',
-            min_delta_cor_threshold)
+            min_delta_cor_threshold.use)
   }
 
 
@@ -1079,10 +1159,10 @@ run_marker_selection_OMiC <- function(
 #' and assigns labels to each single cell in a dataset based on its group at
 #' each level. The labels are in the format 'subcluster_level_#_leaf_#'.
 #'
-#' @param single_cell_data_exp A list containing the single cell data. The
-#'  function will add new labels to this list.
-#' @param sub_clusters_var A string representing the variable used to indicate
-#' the subclusters in `single_cell_data_exp`.
+#' @param single_cell_data_exp An ExpressionSet with the single cell data:
+#'  genes in rows and cells in columns. See getESET() to create it.
+#' @param sub_clusters_var A string with the variable of
+#'  single_cell_data_exp that has the cell type of each cell.
 #' @param level_group_name A string representing the name of the level group
 #'  variable in `single_cell_data_exp`. The function will add labels to this
 #'  variable.
@@ -1121,44 +1201,63 @@ add_grouping_single_cell <- function(single_cell_data_exp,
 #' `run_deconvolution_tree_guided` is a generic function for deconvoluting bulk
 #' data based on a reference single-cell dataset using a tree-guided method.
 #'
-#' @param bulk_data A numeric matrix representing the bulk data to be
-#'  deconvoluted.
-#' @param single_cell_data_exp A list or data.frame representing the single cell
-#'  data.
-#' @param top_clusters_var A string representing the variable in
-#'  `single_cell_data_exp` used to indicate the top clusters.
-#' @param top_clusters_list A list or vector indicating the top clusters to be
-#'  considered.
-#' @param sub_clusters_var A string representing the variable in
-#'  `single_cell_data_exp` used to indicate the subclusters.
-#' @param sub_clusters_list A list or vector indicating the subclusters to be
-#'  considered.
-#' @param sample A string or numeric value indicating the specific sample to
-#'  use.
+#' @param bulk_data A matrix or data frame with the bulk data: genes in rows
+#'  and samples in columns. It must have the same scale as the single cell
+#'  data, so do not combine counts with log values.
+#' @param single_cell_data_exp An ExpressionSet with the single cell data:
+#'  genes in rows and cells in columns. See getESET() to create it.
+#' @param top_clusters_var A string with the variable of
+#'  single_cell_data_exp that has the top cluster of each cell.
+#' @param top_clusters_list A vector with the names of the top clusters.
+#' @param sub_clusters_var A string with the variable of
+#'  single_cell_data_exp that has the cell type of each cell.
+#' @param sub_clusters_list A vector with the names of the cell types.
+#' @param sample A string with the variable of single_cell_data_exp that has
+#'  the sample (subject) of each cell.
 #' @param use_min_cor_strategy A logical value indicating whether to use the
 #'  minimal correlation strategy. Default is FALSE.
-#' @param true_proportions A numeric vector representing the true proportions of
-#'  the clusters, if known. Default is NULL.
+#' @param true_proportions A data frame with the true proportions, if they
+#'  are known: samples in rows and cell types in columns. Default is NULL.
 #' @param delete_shared_level_markers A logical value indicating whether to
-#'  delete shared markers at the same level. Default is TRUE.
+#'  delete the markers of the cell types that are shared by different top
+#'  clusters. Default is TRUE.
 #' @param delete_shared_internal_markers A logical value indicating whether to
 #'  delete shared markers within a group. Default is TRUE.
-#' @param filter_markers A character string specifying the filtering strategy
-#'  for markers. Default is NULL.
+#' @param filter_markers A vector of genes that must not be used as markers.
+#'  Default is NULL.
 #' @param param.logfc.threshold A numeric value representing the log fold change
 #'  threshold for marker genes. Default is 2.0.
 #' @param param.p_val_adj A numeric value representing the adjusted p-value
 #'  threshold for marker genes. Default is 0.05.
-#' @param test.use.value A string specifying the test to use for marker gene
-#'  identification. Default is 'wilcox'.
-#' @param marker_strategy A character string specifying the overall strategy
-#'  for marker gene handling. Default is NULL.
-#' @param minimum_markers The minimum number of marker genes to be selected,
-#'  default is set to 4. This can be adjusted based on the analysis
-#'  requirements.
-#' @param min_delta_cor_threshold Minimum difference between the correlation of
-#'  t and t-1 steps. The idea is to skip genes that have small changes in
-#'  the correlation. For default it is a 5%.
+#' @param test.use.value The test of Seurat::FindMarkers to use: 'wilcox'
+#'  (default), 'bimod', 't', 'negbinom', 'poisson', 'LR' or 'MAST'. 'roc'
+#'  and 'DESeq2' are not supported.
+#' @param marker_strategy What to do with the p-values that Seurat can not
+#'  calculate: 'keep_default_values' (default, the same as NULL) skips those
+#'  genes, 'convert_inf_to_zero' takes the missing p-values as zero, and
+#'  'threshold_cut' uses a sample of the cells if the group is very big.
+#' @param minimum_markers Number of markers of each group that are always
+#'  used by the minimum correlation strategy, or all of them if a group has
+#'  less. Default is 4.
+#' @param percentile_markers A value in (0, 1]. Only the markers of each
+#'  group with a fold change of at least this percentile are used. It has no
+#'  effect if use_min_cor_strategy is TRUE, see percentile_markers.min_corr
+#'  for that case. Default is NULL, no selection.
+#' @param min_delta_cor_threshold How much a new marker has to reduce the
+#'  correlation between the groups for the selection to be extended up to
+#'  it. Default is 0.05.
+#' @param percentile_markers.min_corr A value in (0, 1]. If it is given, the
+#'  minimum correlation strategy takes the markers up to the last one with a
+#'  correlation inside this percentile, instead of up to the minimum.
+#'  Default is NULL.
+#' @param max_iterations Maximum number of iterations of each deconvolution.
+#'  Default is 10000.
+#' @param delta_threshold The deconvolution stops when the change of the
+#'  divergence is lower than this value. Default is 1e-10.
+#' @param reference_type The reference to use: 'basis.mvw' (default) divides
+#'  each gene by its maximal variance between cell types before building the
+#'  profiles, as SCDC does, and 'basis' does not. Only the second one keeps
+#'  the scale of the genes of the bulk data.
 #' @param verbose A logical value indicating whether to print detailed output
 #'  during execution. Default is FALSE.
 #'
@@ -1210,6 +1309,7 @@ run_deconvolution_tree_guided <- function(bulk_data, single_cell_data_exp,
     filter_markers = filter_markers,
     param.logfc.threshold = param.logfc.threshold,
     param.p_val_adj = param.p_val_adj,
+    test.use.value = test.use.value,
     marker_strategy = marker_strategy,
     minimum_markers = minimum_markers,
     percentile_markers = percentile_markers,
@@ -1277,6 +1377,7 @@ run_deconvolution_tree_guided <- function(bulk_data, single_cell_data_exp,
       sample = sample,
       param.logfc.threshold = param.logfc.threshold,
       param.p_val_adj = param.p_val_adj,
+      test.use.value = test.use.value,
       marker_strategy = marker_strategy,
       reference_type = reference_type,
       verbose = verbose)
@@ -1292,6 +1393,17 @@ run_deconvolution_tree_guided <- function(bulk_data, single_cell_data_exp,
     subclusters_list <- unique(values_subclusters[values_current_top_cluster])
     subclusters_list <-
       levels(factor(subclusters_list[!is.na(subclusters_list)]))
+
+    # With one cell type there is nothing to separate, so its proportion is the
+    # one of the top cluster.
+    if(length(subclusters_list) == 1){
+      proportions_one_celltype <-
+        result_deco_top_cluster$h[top_cluster, , drop = FALSE]
+      proportions_one_celltype[] <- 1
+      rownames(proportions_one_celltype) <- subclusters_list
+      deco_results_list[[top_cluster]] <- list(h = proportions_one_celltype)
+      next
+    }
 
     # 5.2. Create the reference for the subclusters
     reference_w_subclusters <- decoflex_build_cell_reference(
@@ -1379,7 +1491,6 @@ run_deconvolution_tree_guided <- function(bulk_data, single_cell_data_exp,
     # 7. Calculate metrics of final proportions.
     # I need to convert this proportions to a normal dataset.
     true_prop_relative <- true_prop_relative[, sub_clusters_list]
-    print('FINAL CALCULATION...')
     pm_final_model <- performance_metrics_general(
       true_prop = true_prop_relative,
       calc_prop = t(total_prop),
@@ -1406,28 +1517,38 @@ run_deconvolution_tree_guided <- function(bulk_data, single_cell_data_exp,
 #' testing and development, intending to streamline the code and improve the
 #' algorithm performance.
 #'
-#' @param single_cell_data_exp A list or data.frame representing the single cell
-#'  data.
-#' @param top_clusters_var A string representing the variable in
-#'  `single_cell_data_exp` used to indicate the top clusters.
-#' @param sub_clusters_var A string representing the variable in
-#'  `single_cell_data_exp` used to indicate the subclusters.
-#' @param top_clusters_list A list or vector indicating the top clusters to be
-#'  considered.
-#' @param sample A string representing the variable in `single_cell_data_exp`
-#'  used to indicate the samples.
+#' @param single_cell_data_exp An ExpressionSet with the single cell data:
+#'  genes in rows and cells in columns. See getESET() to create it.
+#' @param top_clusters_var A string with the variable of
+#'  single_cell_data_exp that has the top cluster of each cell.
+#' @param sub_clusters_var A string with the variable of
+#'  single_cell_data_exp that has the cell type of each cell.
+#' @param top_clusters_list A vector with the names of the top clusters.
+#' @param sample A string with the variable of single_cell_data_exp that has
+#'  the sample (subject) of each cell.
 #' @param param.logfc.threshold A numeric value representing the log fold change
 #'  threshold for marker genes. Default is 2.0.
 #' @param param.p_val_adj A numeric value representing the adjusted p-value
 #'  threshold for marker genes. Default is 0.05.
-#' @param marker_strategy A character string specifying the overall strategy for
-#'  marker gene handling. Default is 'keep_default_values'.
-#' @param minimum_markers The minimum number of marker genes to be selected,
-#'  default is set to 4. This can be adjusted based on the analysis
-#'  requirements.
-#' @param min_delta_cor_threshold Minimum difference between the correlation of
-#'  t and t-1 steps. The idea is to skip genes that have small changes in
-#'  the correlation. For default it is a 5%.
+#' @param marker_strategy What to do with the p-values that Seurat can not
+#'  calculate: 'keep_default_values' (default, the same as NULL) skips those
+#'  genes, 'convert_inf_to_zero' takes the missing p-values as zero, and
+#'  'threshold_cut' uses a sample of the cells if the group is very big.
+#' @param minimum_markers Not used, since the minimum correlation strategy
+#'  is not applied here.
+#' @param percentile_markers A value in (0, 1]. Only the markers of each
+#'  group with a fold change of at least this percentile are used. It has no
+#'  effect if use_min_cor_strategy is TRUE, see percentile_markers.min_corr
+#'  for that case. Default is NULL, no selection.
+#' @param min_delta_cor_threshold Not used, for the same reason.
+#' @param percentile_markers.min_corr Not used, for the same reason.
+#' @param reference_type The reference to use: 'basis.mvw' (default) divides
+#'  each gene by its maximal variance between cell types before building the
+#'  profiles, as SCDC does, and 'basis' does not. Only the second one keeps
+#'  the scale of the genes of the bulk data.
+#' @param test.use.value The test of Seurat::FindMarkers to use: 'wilcox'
+#'  (default), 'bimod', 't', 'negbinom', 'poisson', 'LR' or 'MAST'. 'roc'
+#'  and 'DESeq2' are not supported.
 #' @param verbose A logical value indicating whether to print detailed output
 #'  during execution. Default is FALSE.
 #'
@@ -1449,6 +1570,7 @@ calculate_markers_level_intersection <- function(single_cell_data_exp,
                                                  min_delta_cor_threshold = 0.05,
                                                  percentile_markers.min_corr = NULL,
                                                  reference_type = 'basis.mvw',
+                                                 test.use.value = 'wilcox',
                                                  verbose = FALSE){
   # 1. For each top cluster create the deconvolution for the subclusters
   # inside.
@@ -1488,6 +1610,7 @@ calculate_markers_level_intersection <- function(single_cell_data_exp,
         use_min_cor_strategy = FALSE,
         param.logfc.threshold = param.logfc.threshold,
         param.p_val_adj = param.p_val_adj,
+        test.use.value = test.use.value,
         marker_strategy = marker_strategy,
         minimum_markers = minimum_markers,
         percentile_markers = percentile_markers,
@@ -1521,8 +1644,10 @@ calculate_markers_level_intersection <- function(single_cell_data_exp,
   }
 
   # 2. I should check the shared genes
-  print(paste0('Calculating shared level marker genes: ',
-               length(intersection_markers)))
+  if(verbose){
+    print(paste0('Calculating shared level marker genes: ',
+                 length(intersection_markers)))
+  }
 
   # 3. Return the list of shared marker genes for the different groups in the
   # level.
@@ -1536,10 +1661,11 @@ calculate_markers_level_intersection <- function(single_cell_data_exp,
 #' input `top_proportions` represent proportions for single-leaf samples in the
 #' deconvolution.
 #'
-#' @param top_proportions A numeric or matrix of proportions representing higher
-#'  level clustering.
-#' @param level_proportions A numeric or matrix of proportions representing more
-#'  detailed clustering.
+#' @param top_proportions The proportions of the group of the level above: a
+#'  data frame with one row and a column for each sample, or a numeric
+#'  vector in the same order as the columns of level_proportions.
+#' @param level_proportions A matrix or data frame with the proportions
+#'  inside that group: cell types or groups in rows and samples in columns.
 #' @param verbose A logical value indicating whether to print detailed output
 #'  during execution. Default is FALSE.
 #'
@@ -1547,10 +1673,9 @@ calculate_markers_level_intersection <- function(single_cell_data_exp,
 #'
 #' @details
 #' The function applies a specific calculation depending on whether
-#' `top_proportions` is numeric or a matrix. If it's numeric, it simply
-#' multiplies `level_proportions` by `top_proportions`.
-#' If it's a matrix, it applies a sweep operation to multiply each column of
-#' `level_proportions` by the corresponding column in `top_proportions`. The
+#' `top_proportions` is numeric or a data frame. In both cases each column of
+#' `level_proportions` is multiplied by the proportion of its sample. For a data
+#' frame the samples are matched by name, and for a numeric vector by order. The
 #' resulting proportions should sum up to the same values as `top_proportions`.
 #'
 #' @export
@@ -1562,7 +1687,8 @@ calculate_prop_back_propagation <- function(top_proportions,
   rescaled_proportions = NULL
 
   if(is.numeric(top_proportions)){
-    rescaled_proportions <- level_proportions * top_proportions
+    rescaled_proportions <- sweep(level_proportions, MARGIN = 2,
+                                  as.vector(top_proportions), `*`)
   }else{
     rescaled_proportions <- sweep(
       level_proportions,
@@ -1633,16 +1759,15 @@ join_back_propagation_proportions_leaves <- function(deco_results_list,
 #' `aggregate_true_top_clustering_prop` function calculates the true proportions
 #' of top-level clustersbased on the true subclustering proportions.
 #'
-#' @param single_cell_data_exp A data frame or matrix containing the single
-#'  cell data.
-#' @param true_prop A matrix or data frame containing the true proportions of
-#'  the subclusters.
-#' @param top_clusters_var The variable name of the top clusters in the
-#'  `single_cell_data_exp`.
-#' @param top_clusters_list A list containing the identifiers of the top
-#'  clusters.
-#' @param sub_clusters_var The variable name of the subclusters in the
-#'  `single_cell_data_exp`.
+#' @param single_cell_data_exp An ExpressionSet with the single cell data:
+#'  genes in rows and cells in columns. See getESET() to create it.
+#' @param true_prop A matrix or data frame with the true proportions:
+#'  samples in rows and cell types in columns.
+#' @param top_clusters_var A string with the variable of
+#'  single_cell_data_exp that has the top cluster of each cell.
+#' @param top_clusters_list A vector with the names of the top clusters.
+#' @param sub_clusters_var A string with the variable of
+#'  single_cell_data_exp that has the cell type of each cell.
 #'
 #' @return A matrix that contains the aggregated true proportions of the top
 #' clusters.
@@ -1708,11 +1833,12 @@ aggregate_true_top_clustering_prop <- function(single_cell_data_exp,
 #' that the marker genesidentified are more unique to each cell type, providing
 #' better accuracy in downstream analysis.
 #'
-#' @param single_cell_data_exp A data frame or matrix containing the single cell
-#'  data.
-#' @param reference A data frame or matrix containing the reference data.
-#' @param group_clusters_var The variable name of the group clusters in the
-#'  `single_cell_data_exp`.
+#' @param single_cell_data_exp An ExpressionSet with the single cell data:
+#'  genes in rows and cells in columns. See getESET() to create it.
+#' @param reference A matrix with the reference: genes in rows and groups in
+#'  columns. The markers are calculated for the groups in its columns.
+#' @param group_clusters_var A string with the variable of
+#'  single_cell_data_exp that has the group or cell type of each cell.
 #' @param use_min_cor_strategy Logical value indicating whether to use the
 #'  minimum correlation strategy. This strategy is used to identify marker genes
 #'  that are least correlated with each other, thereby ensuring uniqueness.
@@ -1729,23 +1855,45 @@ aggregate_true_top_clustering_prop <- function(single_cell_data_exp,
 #'  uniqueness. Default is TRUE.
 #' @param p_value_attribute String indicating the attribute name of the p-value
 #'  in the single cell data. Default is 'p_val_adj'.
-#' @param param.logfc.threshold Threshold for the log-fold change, determining
-#'  the minimum acceptable change for a gene to be considered a marker.
-#'  Default is 2.0.
+#' @param param.logfc.threshold Minimum log2 fold change of a marker. Seurat
+#'  takes the values of single_cell_data_exp as they are, without
+#'  normalization (except for test.use.value = 'MAST'), so the adequate
+#'  threshold depends on their scale. Default is 2.0.
 #' @param param.p_val_adj Adjusted p-value threshold. This threshold is used to
 #'  control the false discovery rate. Default is 0.05.
-#' @param test.use.value String indicating the statistical test used for
-#' identifying markers. Default is 'wilcox'.
-#' @param filter_markers A vector containing markers to be filtered out before
-#' the analysis. NULL by default.
-#' @param marker_strategy Strategy used to select marker genes. This could be a
-#' specific algorithm or statistical method. NULL by default.
-#' @param minimum_markers The minimum number of marker genes to be selected,
-#'  default is set to 4. This can be adjusted based on the analysis
-#'  requirements.
-#' @param min_delta_cor_threshold Minimum difference between the correlation of
-#'  t and t-1 steps. The idea is to skip genes that have small changes in
-#'  the correlation. For default it is a 5%.
+#' @param test.use.value The test of Seurat::FindMarkers to use: 'wilcox'
+#'  (default), 'bimod', 't', 'negbinom', 'poisson', 'LR' or 'MAST'. 'roc'
+#'  and 'DESeq2' are not supported.
+#' @param ordering_strategy The order of the markers of each group:
+#'  'pvalue_foldchange' (default) orders by p-value and then by fold change.
+#'  Any other value orders by fold change and then by p-value.
+#' @param filter_markers A vector of genes that must not be used as markers.
+#'  Default is NULL.
+#' @param marker_strategy What to do with the p-values that Seurat can not
+#'  calculate: 'keep_default_values' (default, the same as NULL) skips those
+#'  genes, 'convert_inf_to_zero' takes the missing p-values as zero, and
+#'  'threshold_cut' uses a sample of the cells if the group is very big.
+#' @param minimum_markers Number of markers of each group that are always
+#'  used by the minimum correlation strategy, or all of them if a group has
+#'  less. Default is 4.
+#' @param percentile_markers A value in (0, 1]. Only the markers of each
+#'  group with a fold change of at least this percentile are used. It has no
+#'  effect if use_min_cor_strategy is TRUE, see percentile_markers.min_corr
+#'  for that case. Default is NULL, no selection.
+#' @param min_delta_cor_threshold How much a new marker has to reduce the
+#'  correlation between the groups for the selection to be extended up to
+#'  it. Default is 0.05.
+#' @param percentile_markers.min_corr A value in (0, 1]. If it is given, the
+#'  minimum correlation strategy takes the markers up to the last one with a
+#'  correlation inside this percentile, instead of up to the minimum.
+#'  Default is NULL.
+#' @param use_global_makers If TRUE, a level that separates final cell types
+#'  selects its markers from the ones found when all the cell types of the
+#'  tree are compared, instead of the ones of its own level. It needs
+#'  use_min_cor_strategy = TRUE. Default is FALSE.
+#' @param global_markers_object Markers of each cell type when all of them
+#'  are compared. The recursive function sets it at the root of the tree.
+#'  Default is NULL.
 #' @param verbose Logical value indicating whether to display additional
 #' information during the function's execution. Default is TRUE.
 #'
@@ -1785,8 +1933,6 @@ calculate_markers <- function(single_cell_data_exp,
                               use_global_makers = FALSE,
                               global_markers_object = NULL,
                               verbose = TRUE){
-
-  print(paste0('calculate_markers with verbose = ', verbose))
 
   # 0. To check the calculate_markers function input details.
   if(verbose){
@@ -1831,49 +1977,27 @@ calculate_markers <- function(single_cell_data_exp,
               paste(shQuote(rest_groups), collapse=", "))
     }
 
-    # 2.2 In case the FindMarkers function can't recover markers for a
-    # specific group.
-    markers.info <-  NULL
-    markers.info.all <-  NULL
-    tryCatch(
-      {
+    # 2.2 Now we can find the markers with the limited parameters. If the
+    # FindMarkers function can't recover markers for a specific group, there
+    # is a warning and the result is empty.
+    # When the single cell data is big, let's say 150.000 cells, and then
+    # the number of groups is two or three, the p-values can be NA if
+    # max.cells.per.ident = Inf, therefore it is a good idea to limit this
+    # to 1 third of the total of cells, or a high values as 50.000 in this
+    # case. By default the value is infinite
+    markers.info <- FindMarkers.proxy(
+      seurat.reference = seurat.reference,
+      group = group, rest_groups = rest_groups,
+      test.use.value = test.use.value,
+      param.logfc.threshold = param.logfc.threshold,
+      marker_strategy = marker_strategy,
+      verbose = verbose)
 
-        # 2.2.1 Now we can find the markers with the limited parameters
-        # When the single cell data is big, let's say 150.000 cells, and then
-        # the number of groups is two or three, the p-values can be NA if
-        # max.cells.per.ident = Inf, therefore it is a good idea to limit this
-        # to 1 third of the total of cells, or a high values as 50.000 in this
-        # case. By default the value is infinite
-        markers.info.all <- FindMarkers.proxy(
-          seurat.reference = seurat.reference,
-          group = group, rest_groups = rest_groups,
-          test.use.value = test.use.value,
-          param.logfc.threshold = param.logfc.threshold,
-          marker_strategy = marker_strategy,
-          verbose = verbose)
-
-        markers.info <-  markers.info.all
-
-        if(verbose){
-          print(paste0('Number of NA: ', sum(is.na(markers.info))))
-          print(paste0('Number of markers without filter: ',
-                       nrow(markers.info)))
-        }
-
-      },
-      error = function(e){
-        # In case that the test in order to get markers doesn't reply any
-        # marker based on the threshold or another error.
-        warning(paste0('The FindMarker function is failing in the group: ',
-                       group, '. The error is: ', e))
-
-        if(!is.null(e)){
-          markers.info <- data.frame()
-        }else{
-          stop('Error running the FindMarkers function.', e)
-        }
-      }
-    )
+    if(verbose){
+      print(paste0('Number of NA: ', sum(is.na(markers.info))))
+      print(paste0('Number of markers without filter: ',
+                   nrow(markers.info)))
+    }
 
     # 2.3. To filter the genes,
     if(p_value_attribute == 'p_val'){
@@ -1885,16 +2009,10 @@ calculate_markers <- function(single_cell_data_exp,
     }
 
     # 2.2.1. Before doing something else, I should check if the object is
-    # empty or null
-    if(is.null(markers.info) | nrow(markers.info)==0){
-      message("We couldn't find any marker for this combination of ",
-              "groups/clusters")
+    # empty
+    if(nrow(markers.info)==0){
+      message("We couldn't find any marker for the group: ", group)
       next
-    }else{
-      # The process continues and add these markerts to the analysis.
-      print(paste0('is.null(markers.info): ', is.null(markers.info)))
-      print(paste0('nrow(markers.info)==0: ', nrow(markers.info)==0))
-      print(paste0('nrow(markers.info): ', nrow(markers.info)))
     }
 
     # Depend of the Seurat version we will find avg_logFC or avg_log2FC. I
@@ -1912,7 +2030,6 @@ calculate_markers <- function(single_cell_data_exp,
 
     # Since arrange losses the rownames, I added it as columsn to fix the bug
     markers.info$gene_name <- rownames(markers.info)
-    message(paste0("ordering_strategy", ordering_strategy))
     if(ordering_strategy == 'pvalue_foldchange'){
 
       # 1a. Possible solution 1: first order by p-values and then for
@@ -2011,10 +2128,12 @@ calculate_markers <- function(single_cell_data_exp,
   # data and the single cell, therefore deleting a gene that is highly
   # expressed in the bulk data we eliminate the bias.
   if(!is.null(filter_markers)){
-    print(paste0('Deleting filtered marker genes passed in the ',
-                 'parameter(filter_markers): ',
-                 paste(shQuote(filter_markers), collapse=", ")
-                 , ' (', length(filter_markers), ')'))
+    if(verbose){
+      print(paste0('Deleting filtered marker genes passed in the ',
+                   'parameter(filter_markers): ',
+                   paste(shQuote(filter_markers), collapse=", ")
+                   , ' (', length(filter_markers), ')'))
+    }
     total_markers <- total_markers[!(total_markers %in% c(filter_markers))]
 
     # also I have to remove then from each list of markers
@@ -2031,18 +2150,21 @@ calculate_markers <- function(single_cell_data_exp,
   if(!is.null(percentile_markers)){
 
     if(percentile_markers > 1){
-      error(paste0('percentile_markers must be (0,1]. Current value: ', percentile_markers))
+      stop('percentile_markers must be (0,1]. Current value: ', percentile_markers)
     }else{
       list_markers.percentile <- list_markers
       total_markers.percentile = NULL
-      print(paste0("Percentile filtering: ", percentile_markers))
+      if(verbose){
+        print(paste0("Percentile filtering: ", percentile_markers))
+      }
 
       #For each celltype I choose the markers below the percentile threshold.
       for(celltype in names(list_markers.percentile)){
         quartile.calculation <- quantile(as.data.frame(list_markers.percentile[[celltype]]$avg_log2FC), c(percentile_markers), na.rm = TRUE)
-        print(quartile.calculation[1])
         filtered.data <- list_markers.percentile[[celltype]][list_markers.percentile[[celltype]]$avg_log2FC >= quartile.calculation[1],]
-        print(paste0(celltype, '=', nrow(filtered.data)))
+        if(verbose){
+          print(paste0(celltype, '=', nrow(filtered.data)))
+        }
         list_markers.percentile[[celltype]] <- filtered.data
         total_markers.percentile <- append(total_markers.percentile, unlist(filtered.data$gene_name))
       }
@@ -2062,9 +2184,6 @@ calculate_markers <- function(single_cell_data_exp,
     # in the global configuration but filtering the celltypes. This also
     # can be done just when is a final level with the same names of the original
     # celltypes.
-    message(paste0(use_global_makers, ' -- ',
-                   paste(shQuote(list_groups), collapse=", "), ' -- ',
-                   paste(shQuote(names(global_markers_object)), collapse=", "), ' -- '))
     if(use_global_makers &&
        !is.null(global_markers_object) &&
        all(list_groups %in% names(global_markers_object))){
@@ -2077,12 +2196,11 @@ calculate_markers <- function(single_cell_data_exp,
       }
       #For the global results, needed for the next level with all celltypes.
       list_markers <- global_markers_object
-      message(paste0('Using global markers filtered: ', list_groups))
+      if(verbose){
+        message('Using global markers filtered: ',
+                paste(list_groups, collapse=", "))
+      }
     }else{
-      print('Using markers for each level.')
-      message(paste0(use_global_makers, ' -- ',
-                     paste(shQuote(list_groups), collapse=", "), ' -- ',
-                     paste(shQuote(names(global_markers_object)), collapse=", "), ' -- '))
       list_markers.param <- list_markers
     }
 
@@ -2092,7 +2210,8 @@ calculate_markers <- function(single_cell_data_exp,
       minimum_markers = minimum_markers,
       min_delta_cor_threshold = min_delta_cor_threshold,
       percentile_markers.min_corr = percentile_markers.min_corr,
-      verbose = verbose)
+      verbose = verbose,
+      verbose_detailed = verbose)
 
     total_markers <- results.min.corr$markers
   }else{
@@ -2102,6 +2221,14 @@ calculate_markers <- function(single_cell_data_exp,
 
   # 7. I get just unique markers
   total_markers <- unique(total_markers)
+
+  # Without this check the deconvolution would use all the genes, because
+  # run_standard_deconvolution takes NULL as no marker selection.
+  if(length(total_markers)==0){
+    stop('There are no marker genes left after removing the shared and the ',
+         'filtered ones. Please check the parameters "filter_markers", ',
+         '"delete_shared_level_markers" and "delete_shared_internal_markers".')
+  }
 
   if(verbose){
     print(paste0('Total markers: ', length(total_markers)))
@@ -2128,16 +2255,13 @@ calculate_markers <- function(single_cell_data_exp,
 #'  which to calculate marker genes.
 #' @param rest_groups A list or vector specifying the remaining cell groups to
 #'  be considered as background in the marker genes calculation.
-#' @param test.use.value String specifying the statistical test to use for
-#'  marker identification. The methods currently supported include:
-#' 'wilcox', 'bimod', 't', 'negbinom', 'poisson', 'LR', and 'MAST'. Please note
-#'  that 'roc' and 'DESeq2' methods are currently not supported due to
-#'  discrepancies in output values and support issues, respectively. Default is
-#'  'wilcox'.
-#' @param marker_strategy A string specifying the strategy to use in marker
-#'  gene calculation.
-#'  'keep_default_values' (default) retains the default values. Other strategies
-#'  may be added in the future.
+#' @param test.use.value The test of Seurat::FindMarkers to use: 'wilcox'
+#'  (default), 'bimod', 't', 'negbinom', 'poisson', 'LR' or 'MAST'. 'roc'
+#'  and 'DESeq2' are not supported.
+#' @param marker_strategy What to do with the p-values that Seurat can not
+#'  calculate: 'keep_default_values' (default, the same as NULL) skips those
+#'  genes, 'convert_inf_to_zero' takes the missing p-values as zero, and
+#'  'threshold_cut' uses a sample of the cells if the group is very big.
 #' @param max.size.percentage Maximum acceptable size (as a proportion) for a
 #'  group in the marker gene calculation. Default is 0.70.
 #' @param param.logfc.threshold Threshold for the log-fold change, which
@@ -2171,13 +2295,19 @@ FindMarkers.proxy <- function(seurat.reference, group, rest_groups,
                 ' is not supported (roc and DESeq2)'))
   }
 
+  if(is.null(marker_strategy)){
+    marker_strategy <- 'keep_default_values'
+  }
+
   max.cells.per.ident <- Inf
 
   # 1. zero_approach = I cut the number of cells for the sampling
   # 2. convert_inf_to_zero  = I will convert all inf values to zero.
   if(marker_strategy == 'threshold_cut'){
-    message('Using threshold_cut strategy to set a lower value of ',
-            'max.cells.per.ident different to Inf or NA (Default).')
+    if(verbose){
+      message('Using threshold_cut strategy to set a lower value of ',
+              'max.cells.per.ident different to Inf or NA (Default).')
+    }
     total_summary <- summary(seurat.reference@active.ident)
     total_sum <- sum(total_summary)
     percentages <- summary(seurat.reference@active.ident)/
@@ -2201,31 +2331,27 @@ FindMarkers.proxy <- function(seurat.reference, group, rest_groups,
             ' ident.2 = rest_groups: ', paste(shQuote(rest_groups), collapse=", "))
   }
 
-  # Calling Seurat function
-  markers.info.all <-  NULL
-  tryCatch(
-    {
-      markers.info.all <- Seurat::FindMarkers(seurat.reference,
-                                              ident.1 = group, ident.2 = rest_groups,
-                                              test.use = test.use.value,
-                                              max.cells.per.ident = max.cells.per.ident,
-                                              only.pos=TRUE,
-                                              logfc.threshold = param.logfc.threshold,
-                                              verbose = verbose)
-
-      message('Group: ', group, ' vs rest_groups = ', length(markers.info.all))
-
-    },
+  # Calling Seurat function. It fails, for example, if the group has less than
+  # three cells.
+  markers.info.all <- tryCatch(
+    Seurat::FindMarkers(seurat.reference,
+                        ident.1 = group, ident.2 = rest_groups,
+                        test.use = test.use.value,
+                        max.cells.per.ident = max.cells.per.ident,
+                        only.pos=TRUE,
+                        logfc.threshold = param.logfc.threshold,
+                        verbose = verbose),
     error = function(e){
-      warning(paste0('The FindMarker function is failing in the group: ',
-                     group, '. The error is: ', e))
-
-      markers.info.all <- data.frame()
+      warning('The FindMarkers function is failing in the group: ',
+              group, '. The error is: ', conditionMessage(e), call. = FALSE)
+      data.frame()
     }
   )
 
   if(marker_strategy == 'convert_inf_to_zero'){
-    message('Executing convert_inf_to_zero strategy')
+    if(verbose){
+      message('Executing convert_inf_to_zero strategy')
+    }
     markers.info.all$p_val[is.na(markers.info.all$p_val)] = 0
     markers.info.all$p_val_adj[is.na(markers.info.all$p_val_adj)] = 0
   }else if(marker_strategy == 'keep_default_values'){
@@ -2247,16 +2373,21 @@ FindMarkers.proxy <- function(seurat.reference, group, rest_groups,
 #' the function calculates the correlation between samples in the reference
 #' dataset.
 #'
-#' @param list_markers A list of marker genes for each group, ordered by log2
-#'  fold change in descending order.
+#' @param list_markers A list with a data frame for each group, with the
+#'  markers as row names in the order in which they are added. See
+#'  ordering_strategy of calculate_markers().
 #' @param reference The reference dataset to which the correlations will be
 #'  calculated.
-#' @param minimum_markers The minimum number of marker genes to be selected,
-#'  default is set to 4. This can be adjusted based on the analysis
-#'  requirements.
-#' @param min_delta_cor_threshold Minimum difference between the correlation of
-#'  t and t-1 steps. The idea is to skip genes that have small changes in
-#'  the correlation. For default it is a 5%.
+#' @param minimum_markers Number of markers of each group that are always
+#'  used by the minimum correlation strategy, or all of them if a group has
+#'  less. Default is 4.
+#' @param min_delta_cor_threshold How much a new marker has to reduce the
+#'  correlation between the groups for the selection to be extended up to
+#'  it. Default is 0.05.
+#' @param percentile_markers.min_corr A value in (0, 1]. If it is given, the
+#'  minimum correlation strategy takes the markers up to the last one with a
+#'  correlation inside this percentile, instead of up to the minimum.
+#'  Default is NULL.
 #' @param verbose If TRUE, prints detailed information during the function
 #'  execution. Default is TRUE.
 #' @param verbose_detailed If TRUE, prints even more detailed information
@@ -2285,10 +2416,9 @@ calculate_min_correlation_incremental_markers <- function(
     verbose = TRUE,
     verbose_detailed =  TRUE){
 
-  message('min_delta_cor_threshold: ', min_delta_cor_threshold)
-  message('minimum_markers: ', minimum_markers)
-
   if(verbose){
+    message('min_delta_cor_threshold: ', min_delta_cor_threshold)
+    message('minimum_markers: ', minimum_markers)
     message('Begining of calculate_min_correlation_incremental_markers:')
     print(list_markers)
   }
@@ -2310,17 +2440,19 @@ calculate_min_correlation_incremental_markers <- function(
   min_value <- 1
   optimum_n_marker = -1
   accumulative_corr_markers <- NULL
-  accumulative_corr_markers.temp <- NULL
 
   # 3. I'm adding a marker each time and comparing the correlation between
   # samples
   current_markers <- NULL
-  for(marker_count in 1:max.markers) {
+  for(marker_count in seq_len(max.markers)) {
 
     #for each group a add a marker and check
     for(couter_market_set in 1:length(list_markers)) {
 
       marker_set <- list_markers[[couter_market_set]]
+
+      # It stays NULL if this group doesn't have more markers.
+      accumulative_corr_markers.temp <- NULL
 
       # let's initialize the markers with the minimum amount
       if(marker_count <= minimum_markers){
@@ -2380,9 +2512,11 @@ calculate_min_correlation_incremental_markers <- function(
              delta_correlation >= min_delta_cor_threshold){
             min_value <- joint_cor
             optimum_n_marker <- length(current_markers)
-            message('New optimum added with delta_correlation=',
-                    delta_correlation, ', min_delta_cor_threshold: ',
-                    min_delta_cor_threshold)
+            if(verbose){
+              message('New optimum added with delta_correlation=',
+                      delta_correlation, ', min_delta_cor_threshold: ',
+                      min_delta_cor_threshold)
+            }
 
             reason_added <- paste0('added_optimum_delta_corr=',delta_correlation)
           }
@@ -2412,36 +2546,30 @@ calculate_min_correlation_incremental_markers <- function(
     }
   }
 
-  #Lets take the percentile 25% by default or the parameter value.
+  #Lets take the percentile of the parameter, if there is one.
   if(!is.null(percentile_markers.min_corr)){
 
     if(percentile_markers.min_corr > 1){
-      error(paste0('percentile_markers.min_corr must be (0,1]. Current value: ', percentile_markers.min_corr))
+      stop('percentile_markers.min_corr must be (0,1]. Current value: ', percentile_markers.min_corr)
     }else{
-      print(paste0("Percentile filtering in min correlation function: ", percentile_markers.min_corr))
       quartile.calculation <- quantile((accumulative_corr_markers$joint_cor), c(percentile_markers.min_corr), na.rm = TRUE)
       accumulative_corr_markers.filtered <- accumulative_corr_markers[accumulative_corr_markers$joint_cor<=quartile.calculation[1],]
       optimum_n_marker <- accumulative_corr_markers.filtered[nrow(accumulative_corr_markers.filtered),]$current_marker
       min_value <- accumulative_corr_markers.filtered[nrow(accumulative_corr_markers.filtered),]$joint_cor
-      print(paste0('Opmimum n marker: ', optimum_n_marker))
     }
   }
 
-  # In the case that the available markers is <<< than the minimum marker number
-  # In that case I used all the markers.
+  # If no marker after the minimum ones reduces the correlation enough, I use the
+  # minimum ones: minimum_markers of each group, or all of them if it has less.
+  # current_markers starts with those.
   if(optimum_n_marker==-1 ){
+    optimum_n_marker <- sum(sapply(list_markers, function(marker_set){
+      min(nrow(marker_set), minimum_markers)
+    }))
 
-    # In case that the number of markers is >> than the minimum markers.
-    if(length(current_markers) > minimum_markers){
-      optimum_n_marker <- minimum_markers
-      message('There are not optimum marker since the minimum number of markers ',
-              'is: ', minimum_markers, ' which is << than the size of the  ',
-              'calculated markers: ', length(current_markers))
-    }else{
-      optimum_n_marker <- length(current_markers)
-      message('There are not optimum marker since the minimum number of markers ',
-              'is: ', minimum_markers, ' which is > than the size of the  ',
-              'calculated markers: ', length(current_markers))
+    if(verbose){
+      message('There is not an optimum marker, therefore I use the minimum ',
+              'ones of each group: ', optimum_n_marker)
     }
   }
 
@@ -2452,7 +2580,7 @@ calculate_min_correlation_incremental_markers <- function(
   }
 
   # 3. I have to return the optimum markers
-  return(list(markers=current_markers[1:optimum_n_marker],
+  return(list(markers=current_markers[seq_len(optimum_n_marker)],
               current_markers = current_markers,
               accumulative_corr_markers=accumulative_corr_markers))
 }
@@ -2472,8 +2600,6 @@ calculate_min_correlation_incremental_markers <- function(
 #' @param method a character string indicating which correlation coefficient
 #'  (or covariance) is to be computed. One of "pearson" (default), "kendall",
 #'  or "spearman": can be abbreviated.
-#'
-#'  @import stats
 #'
 #' @details
 #' The function works by initially calculating the correlation matrix of the
@@ -2574,8 +2700,8 @@ performance_metrics_general <- function(true_prop, calc_prop,
 #' This function computes performance metrics including
 #' Mean Absolute Error (MAE), Root Mean Squared Error (RMSE),
 #' and Pearson Correlation Coefficient (r) to assess the accuracy of
-#' deconvolution results. The metrics are calculated separately for each cell
-#' type and for each sample. The precision of the returned metrics can be
+#' deconvolution results. The Mean Absolute Error is called mAD in the result.
+#' The metrics are calculated separately for each cell type and for each sample. The precision of the returned metrics can be
 #' adjusted with the 'digits' parameter.
 #'
 #' @return A list of calculated performance metrics. Each element of the list
@@ -2611,10 +2737,8 @@ calculate_performance_metrics <- function(true_prop, calc_prop, digits = 20){
   RMSD_by_sample <- round(sqrt(rowMeans((true_prop - calc_prop)^2)),
                           digits = digits)
 
-  # 2. mAD: median absolute deviation (MAD) is a robust measure of the
-  # variability of a univariate sample of quantitative data. It can also refer
-  # to the population parameter that is estimated by the MAD calculated from a
-  # sample.
+  # 2. mAD: mean absolute deviation between the true and the calculated
+  # proportions. It is the mean, not the median absolute deviation.
   mAD <- round(mean(as.matrix(abs(true_prop - calc_prop)), na.rm = T),
                digits = digits)
   mAD_by_sample <- round(rowMeans(abs(true_prop - calc_prop)),
@@ -2689,8 +2813,7 @@ print_performance_metrics <- function(list_metrics, title = NULL){
 #'
 #' @param top_cluster_deco_list A list containing the deconvolution results for
 #'  the top-level clusters.
-#' @param top_clusters_list A vector containing the names or identifiers of the
-#'  top-level clusters.
+#' @param top_clusters_list A vector with the names of the top clusters.
 #' @param subcluster_deco_list A list of deconvolution results for the
 #'  sub-clusters.
 #' @param verbose A logical indicating whether or not to print detailed messages

@@ -86,7 +86,6 @@ unique(droplet_Thymus_seurat_tiss$cluster.ids)
 unique(facs_Thymus_seurat_tiss$cluster.ids) # 8 clusters
 
 
-unique(facs_Thymus_seurat_tiss$)
 
 
 DimPlot(facs_Thymus_seurat_tiss, reduction = "tsne")

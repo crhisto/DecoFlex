@@ -29,7 +29,7 @@ estimated cell type proportions compared to the true proportions.
 This function computes performance metrics including
 Mean Absolute Error (MAE), Root Mean Squared Error (RMSE),
 and Pearson Correlation Coefficient (r) to assess the accuracy of
-deconvolution results. The metrics are calculated separately for each cell
-type and for each sample. The precision of the returned metrics can be
+deconvolution results. The Mean Absolute Error is called mAD in the result.
+The metrics are calculated separately for each cell type and for each sample. The precision of the returned metrics can be
 adjusted with the 'digits' parameter.
 }

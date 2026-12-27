@@ -9,24 +9,31 @@ calculate_min_correlation_incremental_markers(
   reference,
   minimum_markers = 4,
   min_delta_cor_threshold = 0.05,
+  percentile_markers.min_corr = NULL,
   verbose = TRUE,
   verbose_detailed = TRUE
 )
 }
 \arguments{
-\item{list_markers}{A list of marker genes for each group, ordered by log2
-fold change in descending order.}
+\item{list_markers}{A list with a data frame for each group, with the
+markers as row names in the order in which they are added. See
+ordering_strategy of calculate_markers().}
 
 \item{reference}{The reference dataset to which the correlations will be
 calculated.}
 
-\item{minimum_markers}{The minimum number of marker genes to be selected,
-default is set to 4. This can be adjusted based on the analysis
-requirements.}
+\item{minimum_markers}{Number of markers of each group that are always
+used by the minimum correlation strategy, or all of them if a group has
+less. Default is 4.}
 
-\item{min_delta_cor_threshold}{Minimum difference between the correlation of
-t and t-1 steps. The idea is to skip genes that have small changes in
-the correlation. For default it is a 5\%.}
+\item{min_delta_cor_threshold}{How much a new marker has to reduce the
+correlation between the groups for the selection to be extended up to
+it. Default is 0.05.}
+
+\item{percentile_markers.min_corr}{A value in (0, 1]. If it is given, the
+minimum correlation strategy takes the markers up to the last one with a
+correlation inside this percentile, instead of up to the minimum.
+Default is NULL.}
 
 \item{verbose}{If TRUE, prints detailed information during the function
 execution. Default is TRUE.}

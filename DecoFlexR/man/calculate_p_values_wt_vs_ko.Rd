@@ -7,8 +7,9 @@
 calculate_p_values_wt_vs_ko(results.prop)
 }
 \arguments{
-\item{results.prop}{DataFrame, the results that will be used to perform the
-t-tests.}
+\item{results.prop}{A matrix or data frame with the proportions: cell
+types in rows and samples in columns. The samples must be called wt_1,
+wt_2, wt_3, ko_1, ko_2 and ko_3.}
 }
 \value{
 No return value. The function prints the result of the t-test for each cell

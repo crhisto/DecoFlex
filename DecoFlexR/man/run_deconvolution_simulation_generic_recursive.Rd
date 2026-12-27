@@ -17,19 +17,23 @@ run_deconvolution_simulation_generic_recursive(
   param.logfc.threshold = 2,
   param.p_val_adj = 0.05,
   marker_strategy = "keep_default_values",
-  verbose = FALSE
+  verbose = FALSE,
+  ...
 )
 }
 \arguments{
-\item{single_cell_data_exp}{A data frame that contains single cell expression
-data.}
+\item{single_cell_data_exp}{An ExpressionSet with the single cell data:
+genes in rows and cells in columns. See getESET() to create it.}
 
-\item{hierarchy}{A list that outlines the hierarchy of cell types.}
+\item{hierarchy}{A list with one element called 1, the root of the tree,
+like tree_result of calculate_best_cluster_global(). See
+run_deconvolution_tree_guided_recursive() for its structure.}
 
-\item{sub_clusters_var}{A variable that represents the subclusters in the
-data.}
+\item{sub_clusters_var}{A string with the variable of
+single_cell_data_exp that has the cell type of each cell.}
 
-\item{sample}{A variable that represents the samples in the data.}
+\item{sample}{A string with the variable of single_cell_data_exp that has
+the sample (subject) of each cell.}
 
 \item{use_min_cor_strategy}{A logical parameter indicating whether to use
 minimum correlation strategy. Defaults to TRUE.}
@@ -43,8 +47,8 @@ to delete shared internal markers. Defaults to FALSE.}
 \item{deconvolute_just_top}{A logical parameter indicating whether to only
 deconvolute top. Defaults to FALSE.}
 
-\item{filter_markers}{A parameter for specifying markers to filter, defaults
-to NULL.}
+\item{filter_markers}{A vector of genes that must not be used as markers.
+Default is NULL.}
 
 \item{param.logfc.threshold}{A numeric value specifying the threshold for
 log fold change, defaults to 2.0.}
@@ -52,10 +56,16 @@ log fold change, defaults to 2.0.}
 \item{param.p_val_adj}{A numeric value specifying the threshold for adjusted
 p-values, defaults to 0.05.}
 
-\item{marker_strategy}{Strategy for selecting markers, defaults to NULL.}
+\item{marker_strategy}{What to do with the p-values that Seurat can not
+calculate: 'keep_default_values' (default, the same as NULL) skips those
+genes, 'convert_inf_to_zero' takes the missing p-values as zero, and
+'threshold_cut' uses a sample of the cells if the group is very big.}
 
 \item{verbose}{A logical parameter indicating whether to print detailed
 messages during the execution of the function. Defaults to FALSE.}
+
+\item{...}{Other arguments of run_deconvolution_tree_guided_recursive(),
+such as minimum_markers or include_other_branches.}
 }
 \value{
 A list containing the deconvolution result and the pseudo bulk data.

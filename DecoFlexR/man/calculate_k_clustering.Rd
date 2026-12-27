@@ -18,20 +18,21 @@ calculate_k_clustering(
 )
 }
 \arguments{
-\item{single_cell_data_exp}{A data frame or matrix containing single-cell
-expression data.}
+\item{single_cell_data_exp}{An ExpressionSet with the single cell data:
+genes in rows and cells in columns. See getESET() to create it.}
 
 \item{reference}{A reference data set or object to guide the clustering
 process.}
 
-\item{var_cell_type}{A string or variable indicating the cell type for each
-cell.}
+\item{var_cell_type}{A string with the variable of single_cell_data_exp
+that has the cell type of each cell.}
 
 \item{cell_types}{A vector of cell types present in the data.}
 
 \item{k_value}{An integer indicating the number of clusters to be created.}
 
-\item{var_sample}{A string or variable indicating the sample for each cell.}
+\item{var_sample}{A string with the variable of single_cell_data_exp that
+has the sample (subject) of each cell.}
 
 \item{distance_method}{A string indicating the distance measure to be used
 for clustering. This must be one of "euclidean", "maximum", "manhattan",

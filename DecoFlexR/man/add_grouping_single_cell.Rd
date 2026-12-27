@@ -12,11 +12,11 @@ add_grouping_single_cell(
 )
 }
 \arguments{
-\item{single_cell_data_exp}{A list containing the single cell data. The
-function will add new labels to this list.}
+\item{single_cell_data_exp}{An ExpressionSet with the single cell data:
+genes in rows and cells in columns. See getESET() to create it.}
 
-\item{sub_clusters_var}{A string representing the variable used to indicate
-the subclusters in \code{single_cell_data_exp}.}
+\item{sub_clusters_var}{A string with the variable of
+single_cell_data_exp that has the cell type of each cell.}
 
 \item{level_group_name}{A string representing the name of the level group
 variable in \code{single_cell_data_exp}. The function will add labels to this

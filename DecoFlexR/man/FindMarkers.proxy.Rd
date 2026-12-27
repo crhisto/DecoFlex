@@ -25,17 +25,14 @@ which to calculate marker genes.}
 \item{rest_groups}{A list or vector specifying the remaining cell groups to
 be considered as background in the marker genes calculation.}
 
-\item{test.use.value}{String specifying the statistical test to use for
-marker identification. The methods currently supported include:
-'wilcox', 'bimod', 't', 'negbinom', 'poisson', 'LR', and 'MAST'. Please note
-that 'roc' and 'DESeq2' methods are currently not supported due to
-discrepancies in output values and support issues, respectively. Default is
-'wilcox'.}
+\item{test.use.value}{The test of Seurat::FindMarkers to use: 'wilcox'
+(default), 'bimod', 't', 'negbinom', 'poisson', 'LR' or 'MAST'. 'roc'
+and 'DESeq2' are not supported.}
 
-\item{marker_strategy}{A string specifying the strategy to use in marker
-gene calculation.
-'keep_default_values' (default) retains the default values. Other strategies
-may be added in the future.}
+\item{marker_strategy}{What to do with the p-values that Seurat can not
+calculate: 'keep_default_values' (default, the same as NULL) skips those
+genes, 'convert_inf_to_zero' takes the missing p-values as zero, and
+'threshold_cut' uses a sample of the cells if the group is very big.}
 
 \item{max.size.percentage}{Maximum acceptable size (as a proportion) for a
 group in the marker gene calculation. Default is 0.70.}

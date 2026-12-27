@@ -15,8 +15,7 @@ recalculate_proportions(
 \item{top_cluster_deco_list}{A list containing the deconvolution results for
 the top-level clusters.}
 
-\item{top_clusters_list}{A vector containing the names or identifiers of the
-top-level clusters.}
+\item{top_clusters_list}{A vector with the names of the top clusters.}
 
 \item{subcluster_deco_list}{A list of deconvolution results for the
 sub-clusters.}

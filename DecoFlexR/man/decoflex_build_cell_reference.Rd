@@ -10,6 +10,7 @@ decoflex_build_cell_reference(
   ct.varname,
   sample,
   ct.cell.size = NULL,
+  reference_type = "basis.mvw",
   verbose = FALSE
 )
 }
@@ -23,13 +24,18 @@ reference matrix. This parameter is optional, with the default being NULL.}
 \item{ct.varname}{A string that indicates the variable name for 'cell types'
 in the 'x' dataset.}
 
-\item{sample}{A string that indicates the variable name for subject/samples
-in the 'x' dataset.}
+\item{sample}{A string with the variable of x that has the sample
+(subject) of each cell, or NULL if there is none.}
 
 \item{ct.cell.size}{A vector of cell size factors corresponding to the
 ct.sub according to prior knowledge. The default is NULL, which means the
 "library size" is calculated based on the data. If a vector is provided,
 the names of the vector (names(ct.cell.size)) should not be NULL.}
+
+\item{reference_type}{The matrix to return as basis: 'basis.mvw'
+(default) divides each gene by its maximal variance between cell types
+before building the profiles, as SCDC does, and 'basis' does not. Only
+the second one keeps the scale of the genes of the bulk data.}
 
 \item{verbose}{A boolean flag for controlling the amount of information
 printed during the execution of the function. Default is FALSE.}

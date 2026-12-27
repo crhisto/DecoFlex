@@ -14,25 +14,28 @@ calculate_markers_level_intersection(
   param.p_val_adj = 0.05,
   marker_strategy = "keep_default_values",
   minimum_markers = 4,
+  percentile_markers = NULL,
   min_delta_cor_threshold = 0.05,
+  percentile_markers.min_corr = NULL,
+  reference_type = "basis.mvw",
+  test.use.value = "wilcox",
   verbose = FALSE
 )
 }
 \arguments{
-\item{single_cell_data_exp}{A list or data.frame representing the single cell
-data.}
+\item{single_cell_data_exp}{An ExpressionSet with the single cell data:
+genes in rows and cells in columns. See getESET() to create it.}
 
-\item{top_clusters_var}{A string representing the variable in
-\code{single_cell_data_exp} used to indicate the top clusters.}
+\item{top_clusters_var}{A string with the variable of
+single_cell_data_exp that has the top cluster of each cell.}
 
-\item{sub_clusters_var}{A string representing the variable in
-\code{single_cell_data_exp} used to indicate the subclusters.}
+\item{sub_clusters_var}{A string with the variable of
+single_cell_data_exp that has the cell type of each cell.}
 
-\item{top_clusters_list}{A list or vector indicating the top clusters to be
-considered.}
+\item{top_clusters_list}{A vector with the names of the top clusters.}
 
-\item{sample}{A string representing the variable in \code{single_cell_data_exp}
-used to indicate the samples.}
+\item{sample}{A string with the variable of single_cell_data_exp that has
+the sample (subject) of each cell.}
 
 \item{param.logfc.threshold}{A numeric value representing the log fold change
 threshold for marker genes. Default is 2.0.}
@@ -40,16 +43,31 @@ threshold for marker genes. Default is 2.0.}
 \item{param.p_val_adj}{A numeric value representing the adjusted p-value
 threshold for marker genes. Default is 0.05.}
 
-\item{marker_strategy}{A character string specifying the overall strategy for
-marker gene handling. Default is 'keep_default_values'.}
+\item{marker_strategy}{What to do with the p-values that Seurat can not
+calculate: 'keep_default_values' (default, the same as NULL) skips those
+genes, 'convert_inf_to_zero' takes the missing p-values as zero, and
+'threshold_cut' uses a sample of the cells if the group is very big.}
 
-\item{minimum_markers}{The minimum number of marker genes to be selected,
-default is set to 4. This can be adjusted based on the analysis
-requirements.}
+\item{minimum_markers}{Not used, since the minimum correlation strategy
+is not applied here.}
 
-\item{min_delta_cor_threshold}{Minimum difference between the correlation of
-t and t-1 steps. The idea is to skip genes that have small changes in
-the correlation. For default it is a 5\%.}
+\item{percentile_markers}{A value in (0, 1]. Only the markers of each
+group with a fold change of at least this percentile are used. It has no
+effect if use_min_cor_strategy is TRUE, see percentile_markers.min_corr
+for that case. Default is NULL, no selection.}
+
+\item{min_delta_cor_threshold}{Not used, for the same reason.}
+
+\item{percentile_markers.min_corr}{Not used, for the same reason.}
+
+\item{reference_type}{The reference to use: 'basis.mvw' (default) divides
+each gene by its maximal variance between cell types before building the
+profiles, as SCDC does, and 'basis' does not. Only the second one keeps
+the scale of the genes of the bulk data.}
+
+\item{test.use.value}{The test of Seurat::FindMarkers to use: 'wilcox'
+(default), 'bimod', 't', 'negbinom', 'poisson', 'LR' or 'MAST'. 'roc'
+and 'DESeq2' are not supported.}
 
 \item{verbose}{A logical value indicating whether to print detailed output
 during execution. Default is FALSE.}

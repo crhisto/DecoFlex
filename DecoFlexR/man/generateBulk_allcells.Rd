@@ -20,10 +20,11 @@ as the basis for the construction of the Pseudo bulk samples.}
 \item{ct.varname}{A string that indicates the variable name for 'cell types'
 in the 'eset' dataset.}
 
-\item{sample}{A string that indicates the variable name for subject/samples
-in the 'eset' dataset.}
+\item{sample}{A string with the variable of eset that has the sample
+(subject) of each cell.}
 
-\item{disease}{A string indicating the health condition of subjects.}
+\item{disease}{A string with the variable of eset that has the condition
+of each sample, or NULL (default).}
 
 \item{ct.sub}{A vector of cell types that are selected to construct Pseudo
 bulk samples. This parameter is optional, with the default being NULL. If

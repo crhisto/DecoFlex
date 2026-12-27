@@ -43,7 +43,7 @@ Before installing the `DecoFlex` package, there are several steps required to pr
 
 3. In the latest version of RStudio (>2021) configure your environment to have the python path correctly. If you're using RStudio, navigate to: `RStudio > Tools > Global Options > Python > Select [Conda Environments]` and choose the conda environment that you just created named `r_DecoFlex`.
 
-4. To proceed, you need to install the Python library [NMMFlex](https://github.com/crhisto/NMMFlex). You have the option to clone the GitHub repository directly. After doing so, in the subsequent step, replace the term `github_repository` with the actual path of your cloned repository.
+4. DecoFlex also needs the Python library [NMMFlex](https://github.com/crhisto/NMMFlex). It is installed from its GitHub repository in step 8.
 
 5. Check the conda directory usually `/home/[user_name]/miniconda3/bin/conda`: 
 
@@ -65,12 +65,12 @@ Before installing the `DecoFlex` package, there are several steps required to pr
    reticulate::py_install(envname="/home/ubuntu/miniconda3/envs/r_DecoFlex", packages="pyqt5", pip=TRUE)
    ```
 
-8. Activate the environment in R and install the library replacing the `conda directory` and the `github_repository` path:
+8. Activate the environment in R, replacing the `conda directory`, and install the library:
 
    ```R
    library(reticulate)
    reticulate::use_condaenv(condaenv = "r_DecoFlex", conda = "/Users/[username]/miniconda3/bin/conda")
-   reticulate::py_install(packages="[github_repository]/NMMFlex/NMMFlexPy", pip=TRUE)
+   reticulate::py_install(packages="git+https://github.com/crhisto/NMMFlex.git#subdirectory=NMMFlexPy", pip=TRUE)
    ```
    
    Also change the directory miniconda3 if you installed anaconda3 instead.
@@ -88,10 +88,6 @@ DecoFlex used to need modified versions of Biobase and xbioc, and no longer does
 
 ## R library Installation
 
-You can install the `DecoFlex` package from either GitHub or Bioconductor.
-
-### GitHub
-
 To install the `DecoFlex` package from GitHub, you need to have the `devtools` package installed in your R environment. If you do not have `devtools` installed, you can install it by running:
 
 ```R
@@ -101,21 +97,7 @@ install.packages("devtools")
 After installing `devtools`, you can install `DecoFlex` from GitHub by running:
 
 ```R
-devtools::install_github("crhisto/DecoFlex")
-```
-
-### Bioconductor
-
-To install the `DecoFlex` package from Bioconductor, you need to have the `BiocManager` package installed in your R environment. If you do not have `BiocManager` installed, you can install it by running:
-
-```R
-install.packages("BiocManager")
-```
-
-After installing `BiocManager`, you can install `DecoFlex` from Bioconductor by running:
-
-```R
-BiocManager::install("DecoFlex")
+devtools::install_github("crhisto/DecoFlex", subdir = "DecoFlexR")
 ```
 
 After the installation is complete, you can load the `DecoFlex` package in an R session using:
@@ -165,7 +147,7 @@ For your convenience, we also host the PDF documentation online. To access the D
 
 ## Running the Main Functions
 
-DecoFlex offers two core functionalities: Automatic Tree Discovery and Tree-guided Deconvolution. These features are constructed based on the NMMFlexPy framework, available at [NMMFlex GitHub](www.github.com/crhisto/NMMFLex/). The major functions included in the package are: `hierachy_selection_plus_deconvolution`, `run_deconvolution_simulation_generic_recursive` and `run_deconvolution_tree_guided_recursive`. Here's a brief explanation of each function and an example of how to use them.
+DecoFlex offers two core functionalities: Automatic Tree Discovery and Tree-guided Deconvolution. These features are constructed based on the NMMFlexPy framework, available at [NMMFlex GitHub](https://github.com/crhisto/NMMFlex). The major functions included in the package are: `hierachy_selection_plus_deconvolution`, `run_deconvolution_simulation_generic_recursive` and `run_deconvolution_tree_guided_recursive`. Here's a brief explanation of each function and an example of how to use them.
 
 ### 1. Hierarchy Selection Plus Deconvolution
 
@@ -195,10 +177,10 @@ hierachy_selection_plus_deconvolution(
 ```
 **Parameters:**
 
-- `single_cell_data_exp`: A data frame or matrix containing single-cell expression data.
-- `var_cell_type`: A vector or factor indicating the cell type for each cell.
+- `single_cell_data_exp`: An `ExpressionSet` with the single-cell data, see `getESET`.
+- `var_cell_type`: The name of the variable of `single_cell_data_exp` with the cell type of each cell.
 - `subset_celltypes`: A vector of cell types to subset for the analysis. By default, all cell types are used.
-- `var_sample`: A vector or factor indicating the sample source for each cell.
+- `var_sample`: The name of the variable of `single_cell_data_exp` with the sample of each cell.
 - `number_clusters_one_celltype`: The number of clusters for each cell type. Default is 1.
 - And more...
 
@@ -228,17 +210,23 @@ run_deconvolution_tree_guided_recursive(
   param.logfc.threshold = 2.0,
   param.p_val_adj = 0.05,
   test.use.value = 'wilcox',
-  marker_strategy = NULL,
+  marker_strategy = 'keep_default_values',
+  reference_type = 'basis.mvw',
+  include_other_branches = FALSE,
   verbose = FALSE
 )
 ```
 **Parameters:**
 
-- `result_deco_top`: A list representing the result of deconvolution at the top level of the hierarchy. If NULL (default), the function starts at the root of the tree.
-- `bulk_data`: The bulk data on which the deconvolution needs to be performed.
-- `true_proportions`: An optional matrix representing the true proportions of cell types. This can be used to calculate the accuracy of the deconvolution. If NULL (default), the accuracy calculation is skipped.
-- `single_cell_data_exp`: A data frame representing single cell expression data, used to guide the deconvolution process.
-- `sub_clusters_var`: A string representing the variable in single_cell_data_exp which indicates sub-clusters.
+- `result_deco_top`: Set by the function when it calls itself. If NULL (default), the function starts at the root of the tree.
+- `bulk_data`: A matrix or data frame with the bulk data: genes in rows and samples in columns.
+- `true_proportions`: An optional data frame with the true proportions of cell types: samples in rows and cell types in columns. This can be used to calculate the accuracy of the deconvolution. If NULL (default), the accuracy calculation is skipped.
+- `single_cell_data_exp`: An `ExpressionSet` with the single-cell data, see `getESET`.
+- `sub_clusters_var`: The name of the variable of `single_cell_data_exp` with the cell type of each cell.
+- `hierarchy`: The root of the tree, for example ``tree_result$`1` `` from `calculate_best_cluster_global`.
+- `sample`: The name of the variable of `single_cell_data_exp` with the sample of each cell.
+- `reference_type`: `'basis.mvw'` (default) divides each gene by its variance between cell types, and `'basis'` keeps the scale of the genes of the bulk data.
+- `include_other_branches`: If TRUE, the cell types of the other branches are also in the reference of each level below the root. The bulk data still has them, so without them their expression is assigned to the groups of the level. Default is FALSE.
 - And more...
 
 **Return:**
@@ -262,20 +250,21 @@ run_deconvolution_simulation_generic_recursive(
   filter_markers = NULL,
   param.logfc.threshold = 2.0,
   param.p_val_adj = 0.05,
-  marker_strategy = NULL,
+  marker_strategy = 'keep_default_values',
   verbose = FALSE
 )
 ```
 
 **Parameters:**
 
-- `single_cell_data_exp`: A data frame containing single cell expression data.
-- `hierarchy`: A list outlining the hierarchy of cell types.
-- `sub_clusters_var`: A variable representing the subclusters in the data.
-- `sample`: A variable representing the samples in the data.
+- `single_cell_data_exp`: An `ExpressionSet` with the single-cell data, see `getESET`.
+- `hierarchy`: A list with the tree, like `tree_result` from `calculate_best_cluster_global`.
+- `sub_clusters_var`: The name of the variable of `single_cell_data_exp` with the cell type of each cell.
+- `sample`: The name of the variable of `single_cell_data_exp` with the sample of each cell.
 - `use_min_cor_strategy`: A logical parameter indicating whether to use the minimum correlation strategy. Default is TRUE.
 - `delete_shared_level_markers`: A logical parameter indicating whether to delete shared level markers. Default is FALSE.
 - `delete_shared_internal_markers`: A logical parameter indicating whether to delete shared internal markers. Default is FALSE.
+- `...`: Other options of `run_deconvolution_tree_guided_recursive`, such as `include_other_branches`.
 - And more...
 
 **Return:**
@@ -284,7 +273,7 @@ A list containing the deconvolution result and the pseudo bulk data.
 
 ## Running additional Functions
 
-In addition, DecoFlex provides utilities for running generic deconvolutions. It acts as a wrapper to the [NMMFlexPy](www.github.com/crhisto/NMMFlex/) library, providing additional functions including `run_complete_deconvolution` and `run_grid_search`.
+In addition, DecoFlex provides utilities for running generic deconvolutions. It acts as a wrapper to the [NMMFlexPy](https://github.com/crhisto/NMMFlex) library, providing additional functions including `run_complete_deconvolution` and `run_grid_search`.
 
 Below is a brief overview of each function and an example of how to use them:
 
@@ -335,7 +324,7 @@ run_complete_deconvolution(
 
 ### Return:
 
-The function returns a deconvoluted matrix after performing the operations defined by the function's parameters.
+The function returns a list with the estimated matrices (`w`, `h`, `a`, `b`), the reconstructed ones (`x_hat`, `y_hat`, `z_hat`) and the final `divergence_value`. The proportions are in `h`.
 
 ### 2. Run grid search
 
@@ -348,7 +337,8 @@ run_grid_search(
   bulk_data_methylation,     # A data.frame, Bulk data methylation matrix.
   bulk_data_expression,      # A data.frame, Bulk data expression matrix.
   data_expression_auxiliary, # A data.frame, Auxiliary expression data matrix.
-  k                          # An integer, Number of clusters.
+  k,                         # An integer, Number of clusters.
+  model_type                 # 'core_expression' or 'core_methylation'.
   # ...other parameters...
 )
 ```
@@ -359,6 +349,7 @@ run_grid_search(
 - `bulk_data_expression`: A data.frame, Bulk data expression matrix.
 - `data_expression_auxiliary`: A data.frame, Auxiliary expression data matrix.
 - `k`: An integer, Number of clusters.
+- `model_type`: The matrix that is the core of the model (X): `'core_expression'` or `'core_methylation'`. The other one is Y.
 - `alpha_list`: A list of numerics, List of alpha values to be considered in the grid search. If NULL, no grid search is performed over alpha values.
 - `beta_list`: A list of numerics, List of beta values to be considered in the grid search. If NULL, no grid search is performed over beta values.
 - `delta_threshold`: A numeric, The threshold value for convergence. Default is 1e-20.
@@ -382,7 +373,9 @@ Check the function's documentation for a detailed description of each parameter 
 ### Notes and recommendations
 
 1. When preparing your references and bulk input data, ensure that sample names do not start with a numeric character. In certain scenarios, R prefixes the column names with 'X' when they start with a number, which can potentially lead to complications during the execution of procedures.
-2. If you encounter the error message: `There are no marker genes identified for the current process. Please verify the value assigned to the parameter 'logfc.threshold'. If necessary, consider using a smaller value. The current value is: xx.xx`, it suggests that you may need to adjust the `logfc.threshold` parameter. The default setting for this parameter is 2.0. Lowering the `logfc.threshold` value doesn't mean all genes beyond this threshold are included in the calculation. Rather, it widens the pool of genes that the algorithm can consider. The algorithm then identifies an optimal subset of these genes to minimize the correlation between samples."
+2. If you encounter the error message: `There are no marker genes identified for the current process. Please verify the value assigned to the parameter 'logfc.threshold'. If necessary, consider using a smaller value. The current value is: xx.xx`, it suggests that you may need to adjust the `logfc.threshold` parameter. The default setting for this parameter is 2.0. Lowering the `logfc.threshold` value doesn't mean all genes beyond this threshold are included in the calculation. Rather, it widens the pool of genes that the algorithm can consider. The algorithm then identifies an optimal subset of these genes to minimize the correlation between samples.
+3. The bulk data and the single-cell data must have the same scale. A mixture is the sum of the counts of its cells, so use counts for both, and not log-normalized values. The `X` matrix of many `.h5ad` files has log-normalized values, so check it before using it as counts.
+4. `run_complete_deconvolution` starts from random matrices, so each run can give a different result. Run it several times and keep the result with the lowest `divergence_value`, or give a reference in `initialized_w`. Check in `running_info` that the divergence does not go down any more, and if it does, increase `max_iterations`.
 
 ## DecoFlexRData
 

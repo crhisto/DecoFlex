@@ -22,16 +22,6 @@ eset <- getESET(counts, fdata = genes,
                                    celltype = celltype,
                                    sample = rep(paste0("s", 1:4), 125)))
 
-skip_without_nmmflex <- function() {
-  skip_if_not(reticulate::py_module_available("NMMFlex"),
-              "NMMFlex is not installed")
-}
-
-quietly <- function(code) {
-  capture.output(result <- suppressMessages(code))
-  result
-}
-
 absolute_error <- function(proportions, pseudo_bulk) {
   truth <- t(unclass(pseudo_bulk$truep))
   abs(as.matrix(proportions)[celltypes, colnames(truth)] - truth[celltypes, ])
@@ -90,10 +80,6 @@ test_that("A simulation with the default options recovers the proportions", {
 
 # A splits into (A1, A2) and A3, so A1 is told apart from A2 two levels below
 # the one where A and B are compared.
-node <- function(level, leaf, celltype_list, children = NULL) {
-  list(tree_level = level, leaf_number = leaf, celltype_list = celltype_list,
-       next_level_clustering = children)
-}
 hierarchy <- node(0, 1, celltypes, list(
   `1` = node(1, 1, c("A1", "A2", "A3"), list(`1` = node(2, 1, c("A1", "A2")),
                                              `2` = node(2, 2, "A3"))),

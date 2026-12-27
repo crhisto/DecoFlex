@@ -18,11 +18,11 @@ plot_performance_for_each_model(
 \item{grid_search_result}{A list object that contains the results of a grid
 search.}
 
-\item{alpha}{Numeric, the alpha value to filter the models to plot. Optional,
-default is NULL.}
+\item{alpha}{Numeric, only the models with this alpha are plotted and
+saved. Default is NULL, any alpha.}
 
-\item{beta}{Numeric, the beta value to filter the models to plot. Optional,
-default is NULL.}
+\item{beta}{Numeric, only the models with this beta are plotted and
+saved. Default is NULL, any beta.}
 
 \item{plot_type}{Character, specifies the type of plot to produce. Options
 are 'summary' (default) or other types supported by the underlying plotting
@@ -34,8 +34,8 @@ Optional, default is FALSE.}
 \item{save.pdf}{Logical, whether to save the plot as a PDF. Optional, default
 is FALSE.}
 
-\item{path.pdf}{String, the path where to save the PDF file if 'save.pdf' is
-TRUE. Optional, default is NULL.}
+\item{path.pdf}{String, the directory where the PDF files are saved if
+save.pdf is TRUE. Default is NULL, the current working directory.}
 }
 \value{
 The function is used for its side effects of creating and optionally saving

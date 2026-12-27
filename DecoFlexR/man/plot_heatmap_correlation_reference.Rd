@@ -16,12 +16,6 @@ heatmap. If not provided, the title defaults to 'Heatmap'.}
 \value{
 This function generates a heatmap as a side-effect. It does not
 return any value.
-
-@import grDevices
-@import ggplot2
-@import gplots
-@import graphics
-@import stats
 }
 \description{
 This function creates a heatmap to visually display the correlation between

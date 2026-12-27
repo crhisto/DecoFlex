@@ -626,7 +626,7 @@ p +  scale_color_manual(name = "Sample", breaks = c('4w_thymus', '8w_thymus', '2
 ## 6.2. Plot real proportions
 
 Comparison between the actual proportions of the single-cell data and the estimated proportions of the bulk thymus data, specifically with the Ctrl sample.
-```{r plot_comparison_ctrl_proportion}
+```{r plot_comparison_ctrl_proportion.2}
 order_normalized <- paste0('cluster_', c(8,9,10,11,28,4,3))
 order_samples <- c('sample_4W','sample_8W','sample_24W')
 list_pseudotime <- c('DN(P)', 'DN(Q)', 'DP(P)', 'DP(Q)', 'αβT(entry)', 'CD8+T', 'CD4+T')
@@ -1722,6 +1722,7 @@ deco.alpha.beta.zero.results <- run_complete_deconvolution(
   #I have to deactivate the sum 1 because that is just for the 7 cell types
   proportion_constraint_h = proportion_constraint_h,
   partial_w_fixed=data.frame(partial_w_fixed[final_markers_partial_model, ]),
+  scale_w_unfixed_col='partial',
   partial_h_fixed=data.frame(partial_h_fixed),
   w_mask_fixed=data.frame(mask_w),
   h_mask_fixed=data.frame(mask_h),
@@ -1832,7 +1833,7 @@ eset.sc.thymus.4.sparse_fixed$cluster_normalized_joint <-
 
 ## 10.1. Flat deconvolution 
 
-```{r hierarchy.creation.flat}
+```{r hierarchy.creation.flat.2}
 #Binary hierarchy.
 hierarchical_clustering_sc_thymus.flat <- list(
   '1'=list(tree_level=0, leaf_number=1, celltype_list=paste0('cluster_', c(8,9,10,11,28,4,3)), 
@@ -1843,7 +1844,7 @@ hierarchical_clustering_sc_thymus.flat <- list(
 ```
 
 Let's run first a deconvolution over the 7 cell-types without any extra configuration to extract marker genes.
-```{r flat.deconvolution.manual.hierarchy}
+```{r flat.deconvolution.manual.hierarchy.2}
 library(DecoFlex)
 
 order_normalized <- paste0('cluster_', c(8,9,10,11,28,4,3))
