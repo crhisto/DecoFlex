@@ -1,6 +1,6 @@
 module github.com/crhisto/DecoFlex/DecoFlexGo
 
-go 1.25
+go 1.25.0
 
 require github.com/crhisto/NMMFlex/NMMFlexGo v0.0.0-20261226214528-7852dc6155a6
 
@@ -17,6 +17,7 @@ require (
 	git.sr.ht/~sbinet/gg v0.7.0 // indirect
 	github.com/ajstarks/svgo v0.0.0-20211024235047-1546f124cd8b // indirect
 	github.com/golang/freetype v0.0.0-20170609003504-e2365dfdc4a0 // indirect
-	golang.org/x/image v0.30.0 // indirect
-	golang.org/x/text v0.28.0 // indirect
+	golang.org/x/image v0.45.0 // indirect
+	golang.org/x/sys v0.47.0 // indirect
+	golang.org/x/text v0.41.0 // indirect
 )
