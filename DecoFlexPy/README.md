@@ -15,6 +15,8 @@ Python 3.9 or newer is required.
 pip install "git+https://github.com/crhisto/DecoFlex.git#subdirectory=DecoFlexPy"
 ```
 
+The plots also need matplotlib (`pip install matplotlib`).
+
 ## Usage
 
 The single cells are an [AnnData](https://anndata.readthedocs.io) object with the
@@ -63,8 +65,10 @@ print(result.metrics["rmsd"], result.metrics["samples"])
 | `simulate` | `deconvolve_tree` of the sum of the cells of each sample |
 | `discover_tree`, `parse_tree` | Find a tree in the data, or read it from text |
 | `build_reference`, `pseudo_bulk` | Profiles of the cell types, and sum of the cells |
-| `find_markers`, `select_markers` | Wilcoxon test, and minimum correlation strategy |
+| `find_markers`, `select_markers` | Tests of the genes, and minimum correlation strategy |
 | `evaluate` | Accuracy of the proportions |
+| `compare_conditions` | Cell types that change between two groups of samples |
+| `grid_search_table` | Table with the results of the grid search of NMMFlex |
 
 Use `help(decoflex.deconvolve_tree)` to see all the options. To change the options of
 only one part of the tree, set `parameters` in a `Node`:
@@ -74,13 +78,35 @@ tree = decoflex.parse_tree("((A1,A2,A3),(B1,B2),C1)")
 tree.children[0].parameters = {"logfc_threshold": 0.5}
 ```
 
+The markers can also be found with the other tests of Seurat, except MAST: `test="t"`,
+`"bimod"`, `"negbinom"`, `"poisson"` or `"LR"`.
+
+## Plots
+
+Each function draws in the axes that it receives, or in a new figure, and returns the axes:
+
+```python
+from decoflex import plots
+
+reference = decoflex.build_reference(cells, "type", "sample")
+axes = plots.plot_dendrogram(reference, k=3)
+axes.figure.savefig("dendrogram.pdf")
+```
+
+| Function | What it draws |
+|---|---|
+| `plot_dendrogram` | Clustering of the cell types, and where it is cut in k groups |
+| `plot_correlations` | Correlations between the profiles of the cell types |
+| `plot_convergence` | Divergence of each iteration, from `result.history` |
+| `plot_grid_search` | Divergence for each alpha and beta, from `grid_search_table` |
+
 ## Differences with the R package
 
 - The options have the same defaults and almost the same names. For example,
   `param.logfc.threshold` is `logfc_threshold`.
 - The proportions are in a tree of `Level` objects, one for each node.
-- It does not have the plots, the marker tests other than Wilcoxon and other things in
-  the [to-do list](../TODO.md).
+- The distances and the linkage methods of `discover_tree` have the names of SciPy.
+- What it does not have is in the [to-do list](../TODO.md).
 
 ## Tests
 

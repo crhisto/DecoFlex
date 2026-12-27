@@ -35,6 +35,41 @@ func Evaluate(truth, estimated *Table) (*Metrics, error) {
 	return m, nil
 }
 
+// Change is the comparison of a cell type between two conditions.
+type Change struct {
+	CellType     string
+	Mean1, Mean2 float64
+	PValue       float64
+}
+
+// CompareConditions does the t-test of Welch of each cell type between two lists of
+// samples, to find the types that change between two conditions.
+func CompareConditions(proportions *Table, first, second []string) ([]Change, error) {
+	one, err := proportions.Select(nil, first)
+	if err != nil {
+		return nil, err
+	}
+	two, err := proportions.Select(nil, second)
+	if err != nil {
+		return nil, err
+	}
+	out := make([]Change, len(proportions.Rows))
+	for i, t := range proportions.Rows {
+		n1, mean1, variance1 := moments(one.Row(i), ones(len(first)))
+		n2, mean2, variance2 := moments(two.Row(i), ones(len(second)))
+		out[i] = Change{t, mean1, mean2, welch(n1, mean1, variance1, n2, mean2, variance2)}
+	}
+	return out, nil
+}
+
+func ones(n int) []float64 {
+	out := make([]float64, n)
+	for i := range out {
+		out[i] = 1
+	}
+	return out
+}
+
 func accuracy(truth, estimated []float64) Accuracy {
 	squares, absolute := 0.0, 0.0
 	for i, t := range truth {

@@ -1,3 +1,5 @@
+use std::collections::HashMap;
+
 use crate::cells::{parallel, Cells};
 use crate::table::{appearance, codes, quantile, sorted, Table};
 use crate::{error, Result};
@@ -20,7 +22,26 @@ pub fn build_reference(
     kind: ReferenceType,
 ) -> Result<Table> {
     let all = appearance(&cells.types);
-    reference_of(cells, &cells.types, cell_types.unwrap_or(&all), kind, 0)
+    let types = cell_types.unwrap_or(&all);
+    reference_of(cells, &cells.types, types, kind, None, 0)
+}
+
+/// Like [`build_reference`] with the given sizes of the cells of each type, instead
+/// of the mean of their total expression.
+pub fn build_reference_with_sizes(
+    cells: &Cells,
+    cell_types: Option<&[String]>,
+    kind: ReferenceType,
+    sizes: &HashMap<String, f64>,
+) -> Result<Table> {
+    let all = appearance(&cells.types);
+    let types = cell_types.unwrap_or(&all);
+    let own = types.iter().map(|t| match sizes.get(t) {
+        Some(&size) if size > 0.0 => Ok(size),
+        _ => error(format!("the size of the cells of {t:?} has to be positive")),
+    });
+    let own = own.collect::<Result<_>>()?;
+    reference_of(cells, &cells.types, types, kind, Some(own), 0)
 }
 
 pub(crate) fn reference_of(
@@ -28,6 +49,7 @@ pub(crate) fn reference_of(
     labels: &[String],
     groups: &[String],
     kind: ReferenceType,
+    own_sizes: Option<Vec<f64>>,
     threads: usize,
 ) -> Result<Table> {
     let group = codes(labels, groups);
@@ -120,6 +142,7 @@ pub(crate) fn reference_of(
             sizes.iter().sum::<f64>() / sizes.len() as f64
         })
         .collect();
+    let size = own_sizes.unwrap_or(size);
 
     if kind == ReferenceType::BasisMvw {
         for s in 0..n_samples {

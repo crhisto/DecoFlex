@@ -56,8 +56,8 @@ threshold. Default is 2.0.}
 \item{param.p_val_adj}{A numeric value indicating the adjusted p-value
 threshold. Default is 0.05.}
 
-\item{marker_strategy}{What to do with the p-values that Seurat can not
-calculate: 'keep_default_values' (default, the same as NULL) skips those
+\item{marker_strategy}{What to do with the p-values that can not be
+calculated: 'keep_default_values' (default, the same as NULL) skips those
 genes, 'convert_inf_to_zero' takes the missing p-values as zero, and
 'threshold_cut' uses a sample of the cells if the group is very big.}
 

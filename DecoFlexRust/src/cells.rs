@@ -6,7 +6,7 @@ use crate::table::positions;
 use crate::{error, Result};
 
 /// The counts of the single cells.
-#[derive(Clone, Debug)]
+#[derive(Clone, Debug, PartialEq)]
 pub struct Cells {
     pub(crate) genes: Vec<String>,
     pub(crate) types: Vec<String>,

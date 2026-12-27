@@ -93,3 +93,17 @@ test_that("Back propagation scales each sample by its own proportion", {
   expect_equal(calculate_prop_back_propagation(data.frame(s1 = 0.6, s2 = 0.4),
                                                level), expected)
 })
+
+test_that("A sample without expression has no proportions in the whole tree", {
+  skip_without_nmmflex()
+  bulk <- simulate_bulk(simulated$profiles)
+  bulk$bulk[, "bulk2"] <- 0
+  for (include_other_branches in c(FALSE, TRUE)) {
+    result <- suppressWarnings(deconvolute(
+      bulk$bulk, include_other_branches = include_other_branches))
+    proportions <- result$back_propagation_proportions_top_detailed
+
+    expect_true(all(is.na(proportions$bulk2)))
+    expect_equal(unname(colSums(proportions[, -2])), rep(1, 5))
+  }
+})

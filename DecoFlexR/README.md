@@ -4,8 +4,7 @@
 # DecoFlex in R (DecoFlexR)
 
 Estimates the proportions of the cell types of bulk samples from single-cell data,
-following a tree of cell types. This is the reference version, with every feature, and
-the versions in
+following a tree of cell types. This is the reference version, and the versions in
 [Python](https://github.com/crhisto/DecoFlex/tree/main/DecoFlexPy),
 [Go](https://github.com/crhisto/DecoFlex/tree/main/DecoFlexGo) and
 [Rust](https://github.com/crhisto/DecoFlex/tree/main/DecoFlexRust) are tested against its

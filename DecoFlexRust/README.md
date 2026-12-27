@@ -4,7 +4,7 @@
 
 Estimates the proportions of the cell types of bulk samples from single-cell data,
 following a tree of cell types. It gives the same results as the R package,
-[DecoFlexR](../DecoFlexR). It does not have unsafe code, and its only dependency is
+[DecoFlexR](../DecoFlexR). It does not have unsafe code or need C libraries, and runs on
 [NMMFlexRust](https://github.com/crhisto/NMMFlex/tree/main/NMMFlexRust).
 
 ## Command
@@ -12,8 +12,11 @@ following a tree of cell types. It gives the same results as the R package,
 Rust 1.79 or newer is required ([rustup.rs](https://rustup.rs)).
 
 ```bash
-cargo install --git https://github.com/crhisto/DecoFlex decoflex
+cargo install --git https://github.com/crhisto/DecoFlex decoflex --features h5ad
 ```
+
+The feature `h5ad` reads the files of [AnnData](https://anndata.readthedocs.io), and needs
+Rust 1.89. Without it the command only reads files of text.
 
 ```bash
 decoflex --counts counts.mtx --genes genes.txt --cells cells.tsv --type type --sample sample \
@@ -30,7 +33,9 @@ Without `--tree`, it finds the tree in the data and writes it to the standard er
 | `cells.tsv` | Table with header and one row per cell, in the order of the counts |
 | `bulk.tsv` | Table with header: genes x samples |
 
-The tables can be separated by tabs or commas. Both counts and bulk have to be in the
+The tables can be separated by tabs or commas, and all the files can be compressed with
+gzip. An AnnData file can be used instead of the first three: `--h5ad cells.h5ad`, with
+`--layer` if the counts are not in `X`. Both counts and bulk have to be in the
 same scale: do not normalize or transform only one of them. There is an example of the
 files in [`reference_cases`](../reference_cases).
 
@@ -38,11 +43,11 @@ files in [`reference_cases`](../reference_cases).
 
 ```toml
 [dependencies]
-decoflex = { git = "https://github.com/crhisto/DecoFlex" }
+decoflex = { git = "https://github.com/crhisto/DecoFlex", features = ["h5ad", "plots"] }
 ```
 
-The first build can take a few minutes, because cargo downloads the whole history of the
-repositories of DecoFlex and NMMFlex.
+Both features are optional. The first build can take a few minutes, because cargo downloads
+the whole history of the repositories of DecoFlex and NMMFlex.
 
 ```rust
 use decoflex::{deconvolve_tree, Cells, Node, Options, Table};
@@ -71,8 +76,20 @@ fn main() -> Result<(), decoflex::Error> {
 | `simulate` | `deconvolve_tree` of the sum of the cells of each sample |
 | `discover`, `Node::parse` | Find a tree in the data, or read it from text |
 | `build_reference`, `pseudo_bulk` | Profiles of the cell types, and sum of the cells |
-| `find_markers`, `select_markers` | Wilcoxon test, and minimum correlation strategy |
+| `find_markers`, `select_markers` | Tests of the genes, and minimum correlation strategy |
 | `evaluate` | Accuracy of the proportions |
+| `compare_conditions` | Cell types that change between two groups of samples |
+| `Cells::read_h5ad` | Cells of an AnnData file (feature `h5ad`) |
+| `plots::dendrogram`, `plots::correlation_heatmap` | Clustering and correlations of the cell types (feature `plots`) |
+| `plots::convergence`, `plots::grid_search` | Divergence of each iteration, and of a grid search (feature `plots`) |
+
+The plots are the text of an SVG file:
+
+```rust
+let (distance, method) = (Distance::default(), LinkageMethod::default());
+let plot = decoflex::plots::dendrogram(&reference, Some(3), distance, method)?;
+std::fs::write("dendrogram.svg", plot)?;
+```
 
 `Cells::new` and `Cells::from_entries` build the cells from data in memory.
 `cargo doc --open` in this folder shows the options. What the R package has and this
@@ -81,7 +98,7 @@ version does not is in the [to-do list](../TODO.md).
 ## Tests
 
 ```bash
-cargo test --release
+cargo test --release --all-features
 ```
 
 They compare the results with the ones of the R package in

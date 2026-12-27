@@ -1,11 +1,13 @@
 use std::collections::HashSet;
 
+use nmmflex::Step;
+
 use crate::cells::Cells;
 use crate::markers::{level_markers, GroupMarkers};
 use crate::reference::{pseudo_bulk, reference_of};
 use crate::table::{appearance, without, Table};
 use crate::tree::{relabel, Node};
-use crate::{error, evaluate, Metrics, ReferenceType, Result};
+use crate::{error, evaluate, MarkerStrategy, Metrics, ReferenceType, Result, Test};
 
 /// Settings of [`deconvolve_tree`]. The defaults are those of the R package.
 #[derive(Clone, Debug)]
@@ -18,6 +20,9 @@ pub struct Options {
     pub markers: Option<Vec<String>>,
     /// Genes that are never markers.
     pub filter_markers: Vec<String>,
+    pub test: Test,
+    /// By default, the genes without a p-value are not markers.
+    pub marker_strategy: Option<MarkerStrategy>,
     pub logfc_threshold: f64,
     pub p_value_adj: f64,
     /// Orders the markers by fold change and then by p-value.
@@ -53,6 +58,8 @@ impl Default for Options {
             include_other_branches: false,
             markers: None,
             filter_markers: Vec::new(),
+            test: Test::default(),
+            marker_strategy: None,
             logfc_threshold: 2.0,
             p_value_adj: 0.05,
             fold_change_first: false,
@@ -88,6 +95,8 @@ pub struct Level {
     pub children: Vec<Level>,
     /// Of `relative`, if the truth is given.
     pub metrics: Option<Metrics>,
+    /// Divergence of each iteration.
+    pub history: Vec<Step>,
 }
 
 /// Proportions (cell types x samples) of the bulk data (genes x samples), which
@@ -99,6 +108,15 @@ pub fn deconvolve(
     markers: Option<&[String]>,
     options: &Options,
 ) -> Result<Table> {
+    Ok(deconvolve_with_history(bulk, reference, markers, options)?.0)
+}
+
+fn deconvolve_with_history(
+    bulk: &Table,
+    reference: &Table,
+    markers: Option<&[String]>,
+    options: &Options,
+) -> Result<(Table, Vec<Step>)> {
     let known: HashSet<_> = reference.rows.iter().collect();
     let chosen: Option<HashSet<_>> = markers.map(|m| m.iter().collect());
     let used = |g: &&String| known.contains(g) && chosen.as_ref().map_or(true, |c| c.contains(g));
@@ -117,11 +135,12 @@ pub fn deconvolve(
     };
     let x = bulk.select(Some(&genes), None)?.values;
     let result = nmmflex::deconvolve(&x, None, None, reference.cols.len(), &settings)?;
-    Ok(Table {
+    let proportions = Table {
         rows: reference.cols.clone(),
         cols: bulk.cols.clone(),
         values: result.h,
-    })
+    };
+    Ok((proportions, result.history))
 }
 
 /// Separates the groups of each node of the tree with a reference and markers of
@@ -171,7 +190,14 @@ impl Run<'_> {
         let cells = self.cells;
         let types = &cells.types;
         let build = |labels: &[String], groups: &[String]| {
-            reference_of(cells, labels, groups, options.reference, options.threads)
+            reference_of(
+                cells,
+                labels,
+                groups,
+                options.reference,
+                None,
+                options.threads,
+            )
         };
         let (mut labels, mut groups) = (types.clone(), node.cell_types.clone());
         if !node.children.is_empty() {
@@ -200,7 +226,7 @@ impl Run<'_> {
         };
 
         let others = without(&self.tree.cell_types, &node.cell_types);
-        let relative = if options.include_other_branches && !others.is_empty() {
+        let (relative, history) = if options.include_other_branches && !others.is_empty() {
             // Without them, their expression is assigned to the groups of the level.
             for (label, t) in labels.iter_mut().zip(types) {
                 if !node.cell_types.contains(t) {
@@ -209,12 +235,13 @@ impl Run<'_> {
             }
             reference = build(&labels, &[groups.as_slice(), &others].concat())?;
             let used = [markers.as_slice(), &self.tree_markers].concat();
-            let all = deconvolve(self.bulk, &reference, Some(&used), options)?;
+            let (all, history) =
+                deconvolve_with_history(self.bulk, &reference, Some(&used), options)?;
             let mut relative = all.select(Some(&groups), None)?;
             relative.make_proportions();
-            relative
+            (relative, history)
         } else {
-            deconvolve(self.bulk, &reference, Some(&markers), options)?
+            deconvolve_with_history(self.bulk, &reference, Some(&markers), options)?
         };
         let mut proportions = relative.clone();
         if let Some(parent) = parent {
@@ -236,6 +263,7 @@ impl Run<'_> {
             markers_by_group,
             children: Vec::new(),
             metrics,
+            history,
         };
 
         if options.just_top || node.children.is_empty() {
@@ -291,6 +319,7 @@ impl Run<'_> {
                 types,
                 &groups,
                 options.reference,
+                None,
                 options.threads,
             )?;
             let nothing = HashSet::new();

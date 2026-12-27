@@ -28,6 +28,7 @@ class Level:
     markers_by_group: dict  # table of candidates of each group
     children: dict = field(default_factory=dict)
     metrics: dict | None = None  # of `relative`, if the truth is given
+    history: pd.DataFrame | None = None  # divergence of each iteration
 
 
 def deconvolve(bulk, reference, markers=None, max_iterations=10000,
@@ -38,6 +39,10 @@ def deconvolve(bulk, reference, markers=None, max_iterations=10000,
     bulk data. Without markers, all the genes in both are used. A sample without
     expression in them has NaN proportions.
     """
+    return _deconvolve(bulk, reference, markers, max_iterations, delta_threshold)[0]
+
+
+def _deconvolve(bulk, reference, markers, max_iterations, delta_threshold):
     genes = bulk.index.intersection(reference.index, sort=False)
     if len(genes) == 0:
         raise ValueError("The bulk data and the reference do not have any gene in "
@@ -57,7 +62,7 @@ def deconvolve(bulk, reference, markers=None, max_iterations=10000,
     h = np.asarray(result.h)
     # NMMFlex marks the empty samples with -1.
     return pd.DataFrame(np.where(h < 0, np.nan, h), index=reference.columns,
-                        columns=bulk.columns)
+                        columns=bulk.columns), result.running_info
 
 
 def deconvolve_tree(
@@ -68,8 +73,8 @@ def deconvolve_tree(
     deconvolute_just_top=False, filter_markers=(), logfc_threshold=2.0,
     p_val_adj=0.05, ordering_strategy="pvalue_foldchange", minimum_markers=4,
     min_delta_cor_threshold=0.05, percentile_markers=None,
-    percentile_markers_min_corr=None, max_iterations=10000, delta_threshold=1e-10,
-    truth=None,
+    percentile_markers_min_corr=None, test="wilcox", marker_strategy=None,
+    max_iterations=10000, delta_threshold=1e-10, truth=None,
 ):
     """Deconvolution of a bulk data frame (genes x samples) that follows a tree.
 
@@ -106,7 +111,8 @@ def deconvolve_tree(
         "minimum_markers": minimum_markers,
         "min_delta_cor_threshold": min_delta_cor_threshold,
         "percentile_markers": percentile_markers,
-        "percentile_markers_min_corr": percentile_markers_min_corr, "markers": None,
+        "percentile_markers_min_corr": percentile_markers_min_corr,
+        "test": test, "marker_strategy": marker_strategy, "markers": None,
     }
     global_markers, tree_markers = None, []
 
@@ -150,16 +156,18 @@ def deconvolve_tree(
             mixed = np.array([label if t in own else t
                               for t, label in zip(cells.types, labels)], object)
             reference = reference_of(cells, mixed, [*groups, *others], reference_type)
-            relative = deconvolve(bulk, reference, {*markers, *tree_markers},
-                                  max_iterations, delta_threshold).loc[groups]
+            relative, history = _deconvolve(
+                bulk, reference, {*markers, *tree_markers}, max_iterations,
+                delta_threshold)
+            relative = relative.loc[groups]
             # If no group is found in a sample, they share it.
             relative.loc[:, relative.sum(skipna=False) == 0] = 1.0
             relative = relative / relative.sum()
         else:
-            relative = deconvolve(bulk, reference, markers, max_iterations,
-                                  delta_threshold)
+            relative, history = _deconvolve(bulk, reference, markers,
+                                            max_iterations, delta_threshold)
         absolute = relative if parent is None else relative * parent
-        level = Level(absolute, relative, markers, by_group)
+        level = Level(absolute, relative, markers, by_group, history=history)
         if truth is not None:
             inside = truth.loc[node.cell_types]
             inside = inside / inside.sum()

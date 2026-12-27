@@ -101,7 +101,8 @@ def discover_tree(adata, cell_type, sample=None, cell_types=None,
     """Find the tree by hierarchical clustering of the reference profiles.
 
     At each level it tries from 2 to max_k groups and keeps the number with the
-    lowest correlation between their profiles. Groups with min_size_leaf cell types
+    lowest correlation between their profiles. The names of the distances and of the
+    clustering methods are the ones of SciPy. Groups with min_size_leaf cell types
     or more are divided again. At most number_clusters_one_celltype groups of a
     level can have only one cell type.
     """
@@ -112,7 +113,8 @@ def discover_tree(adata, cell_type, sample=None, cell_types=None,
     if filter_main_markers:
         options = {"logfc_threshold": logfc_threshold, "p_val_adj": p_val_adj,
                    "minimum_markers": 4, "min_delta_cor_threshold": 0.05,
-                   "percentile_markers_min_corr": None, "percentile_markers": None}
+                   "percentile_markers_min_corr": None, "percentile_markers": None,
+                   "test": "wilcox", "marker_strategy": None}
         markers, _ = markers_of_level(
             cells, cells.types, reference, options,
             use_min_cor_strategy=use_min_cor_strategy,
@@ -146,11 +148,16 @@ def discover_tree(adata, cell_type, sample=None, cell_types=None,
     return divide(reference)
 
 
+def linkage_of(reference, distance_method, hclust_method):
+    """Clustering of the columns by their correlations with all the columns."""
+    correlation = np.corrcoef(reference.to_numpy(), rowvar=False)
+    return linkage(pdist(correlation, distance_method), hclust_method)
+
+
 def _cluster(reference, k, distance_method, hclust_method):
     """The columns in k groups, in the order of their first columns."""
-    correlation = np.corrcoef(reference.to_numpy(), rowvar=False)
-    merges = linkage(pdist(correlation, distance_method), hclust_method)
-    n = len(correlation)
+    merges = linkage_of(reference, distance_method, hclust_method)
+    n = reference.shape[1]
     groups = {i: [i] for i in range(n)}
     for step, (a, b) in enumerate(merges[: n - k, :2].astype(int)):
         groups[n + step] = sorted(groups.pop(a) + groups.pop(b))

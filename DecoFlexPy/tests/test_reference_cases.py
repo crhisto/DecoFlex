@@ -6,10 +6,12 @@ import pytest
 from conftest import FOLDER, TYPES, numbers
 
 import decoflex
+from decoflex.tree import _cluster
 
 # Names and values of the options that are written in another way in Python.
 NAMES = {"use_global_makers": "use_global_markers",
-         "percentile_markers.min_corr": "percentile_markers_min_corr"}
+         "percentile_markers.min_corr": "percentile_markers_min_corr",
+         "test.use.value": "test"}
 CASES = [line.split("\t")[1] for line in (FOLDER / "cases.txt").read_text().splitlines()
          if line.startswith("case\t")]
 
@@ -78,11 +80,22 @@ def test_reference(sample, kind, answers, in_tree):
     np.testing.assert_allclose(reference, list(expected.values()), rtol=1e-9)
 
 
-def test_wilcoxon(answers, in_tree):
+def test_own_cell_sizes(answers, in_tree):
+    sizes = {name: values for name, values in answers["size"]}
+    reference = decoflex.build_reference(
+        in_tree, "type", "sample", TYPES,
+        cell_sizes=dict(zip(TYPES, numbers(sizes["own_sizes"]))))
+    expected = [numbers(v) for s, _, _, v in answers["basis"] if s == "own_sizes"]
+    np.testing.assert_allclose(reference, expected, rtol=1e-9)
+
+
+@pytest.mark.parametrize("test", ["wilcox", "bimod", "t", "negbinom", "poisson", "LR"])
+def test_marker_tests(test, answers, in_tree):
     found = decoflex.find_markers(in_tree, "type", TYPES, logfc_threshold=0.25,
-                                  p_val_adj=np.inf)
+                                  p_val_adj=np.inf, test=test)
     for one in ("A1", "C1"):
-        expected = {g: numbers(v) for t, g, v in answers["test"] if t == one}
+        expected = {g: numbers(v) for name, t, g, v in answers["test"]
+                    if (name, t) == (test, one)}
         assert set(found[one].index) == set(expected)
         table = found[one].loc[list(expected),
                                ["p_val", "log2_fold_change", "p_val_adj"]]
@@ -95,6 +108,33 @@ def test_discovery(answers, in_tree):
                                        logfc_threshold=1)
         assert str(found) == tree
         assert found.joint_correlation == pytest.approx(float(correlation))
+
+
+# SciPy does not have ward.D, and calculates centroid and median in another way.
+METHODS = {"average": "average", "complete": "complete", "single": "single",
+           "mcquitty": "weighted", "ward.D2": "ward"}
+DISTANCES = {"euclidean": "euclidean", "maximum": "chebyshev",
+             "manhattan": "cityblock", "canberra": "canberra"}
+
+
+def test_clustering(answers, adata):
+    cells = pd.DataFrame(adata.X[:30].toarray().T, columns=adata.obs_names[:30])
+    compared = 0
+    for distance, method, k, groups in answers["cluster"]:
+        if method in METHODS:
+            found = _cluster(cells, int(k), DISTANCES[distance], METHODS[method])
+            group_of = {cell: i for i, group in enumerate(found, 1) for cell in group}
+            assert [group_of[cell] for cell in cells] == list(numbers(groups))
+            compared += 1
+    assert compared == 40
+
+
+def test_conditions(answers):
+    truth = pd.DataFrame({t: numbers(v) for t, v in answers["mix"]}).T
+    found = decoflex.compare_conditions(truth, [0, 1], [2, 3, 4])
+    expected = {t: float(v) for t, v in answers["condition"]}
+    np.testing.assert_allclose(found.loc[list(expected), "p_val"],
+                               list(expected.values()), rtol=1e-9)
 
 
 def test_pseudo_bulk(answers, adata):

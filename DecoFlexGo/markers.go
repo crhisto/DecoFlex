@@ -39,11 +39,30 @@ func (g GroupMarkers) remove(genes map[string]bool) GroupMarkers {
 		func(m Marker) bool { return genes[m.Gene] })}
 }
 
-// FindMarkers compares each cell type with the rest using the Wilcoxon test of
-// Seurat with the same filters: the gene has to be in 10% of the cells of one of
-// the sides. The values are used as they are, without normalization.
+// MarkerStrategy is what to do in two special cases, with its name in R. By
+// default, the genes without a p-value are not markers.
+type MarkerStrategy string
+
+const (
+	// ConvertInfToZero takes as zero the p-values that can not be calculated.
+	ConvertInfToZero MarkerStrategy = "convert_inf_to_zero"
+	// ThresholdCut tests a sample of the cells of the groups that have 70% of them
+	// or more. It is the same sample as in R.
+	ThresholdCut MarkerStrategy = "threshold_cut"
+)
+
+// bigGroup is the part of the cells that a group must have to be sampled, and that
+// is left of it.
+const bigGroup = 0.7
+
+// FindMarkers compares each cell type with the rest using the tests of Seurat with
+// the same filters: the gene has to be in 10% of the cells of one of the sides. The
+// values are used as they are, without normalization.
 func FindMarkers(c *Cells, cellTypes []string, opts Options) ([]GroupMarkers, error) {
 	if err := c.check(); err != nil {
+		return nil, err
+	}
+	if err := opts.check(); err != nil {
 		return nil, err
 	}
 	if cellTypes == nil {
@@ -62,19 +81,23 @@ func findMarkers(c *Cells, labels, groups []string, opts *Options) []GroupMarker
 			total++
 		}
 	}
+	sampled, left := sampleBigGroup(group, size, total, opts.MarkerStrategy)
 	found := make([][]Marker, len(c.Genes)*nGroups)
 	parallel(len(c.Genes), opts.Threads, func(from, to int) {
 		sums, present := make([]float64, nGroups), make([]float64, nGroups)
-		var values []groupValue
+		var values, fewer []groupValue // fewer does not have the cells left out
 		for gene := from; gene < to; gene++ {
 			clear(sums)
 			clear(present)
-			values = values[:0]
+			values, fewer = values[:0], fewer[:0]
 			sum, expressed := 0.0, 0.0
 			for i := c.Start[gene]; i < c.Start[gene+1]; i++ {
 				if g := group[c.Cell[i]]; g >= 0 {
 					v := c.Value[i]
 					values = append(values, groupValue{v, g})
+					if left != nil && !left[c.Cell[i]] {
+						fewer = append(fewer, groupValue{v, g})
+					}
 					sums[g] += v
 					sum += v
 					if v > 0 {
@@ -97,10 +120,27 @@ func findMarkers(c *Cells, labels, groups []string, opts *Options) []GroupMarker
 					m.Log2FoldChange < opts.LogFCThreshold {
 					continue
 				}
-				if ranks == nil {
-					ranks = rank(values, nGroups, total)
+				used, inside := values, size[g]
+				if g == sampled {
+					used, inside = fewer, math.Floor(total*bigGroup)
 				}
-				m.PValue = ranks.pValue(g, size[g], rest)
+				switch {
+				case opts.Test != "" && opts.Test != Wilcoxon:
+					m.PValue = newGeneValues(used, g, inside, rest).pValue(opts.Test)
+				case g == sampled:
+					m.PValue = rank(used, nGroups, inside+rest).pValue(g, inside, rest)
+				default:
+					if ranks == nil {
+						ranks = rank(values, nGroups, total)
+					}
+					m.PValue = ranks.pValue(g, inside, rest)
+				}
+				if m.PValue == notTested {
+					continue
+				}
+				if math.IsNaN(m.PValue) && opts.MarkerStrategy == ConvertInfToZero {
+					m.PValue = 0
+				}
 				m.PValueAdj = min(m.PValue*float64(len(c.Genes)), 1)
 				if m.PValueAdj < opts.PValueAdj {
 					found[gene*nGroups+g] = []Marker{m}
@@ -124,6 +164,30 @@ func findMarkers(c *Cells, labels, groups []string, opts *Options) []GroupMarker
 		})
 	}
 	return out
+}
+
+// sampleBigGroup returns the group that has to be sampled, or -1, and the cells that
+// are left out of it.
+func sampleBigGroup(group []int, size []float64, total float64, strategy MarkerStrategy) (int, []bool) {
+	limit := math.Floor(total * bigGroup)
+	for g, n := range size {
+		if strategy != ThresholdCut || n/total < bigGroup || n <= limit {
+			continue
+		}
+		var cells []int
+		left := make([]bool, len(group))
+		for i, other := range group {
+			if other == g {
+				cells = append(cells, i)
+				left[i] = true
+			}
+		}
+		for _, i := range sampleOfR(len(cells), int(limit)) {
+			left[cells[i]] = false
+		}
+		return g, left
+	}
+	return -1, nil
 }
 
 func round3(v float64) float64 { return math.RoundToEven(v*1000) / 1000 }

@@ -20,6 +20,16 @@ jobs:
 
       - uses: actions/checkout@v3
 
+      - uses: actions/setup-python@v6
+        with:
+          python-version: '3.11'
+
+      # Without it the tests of the deconvolution are skipped.
+      - name: Install NMMFlex
+        run: |
+          pip install 'NMMFlex @ git+https://github.com/crhisto/NMMFlex.git@7852dc6155a613866a331392b7dda6247214bbc9#subdirectory=NMMFlexPy'
+          echo "RETICULATE_PYTHON=$(which python)" >> "$GITHUB_ENV"
+
       - uses: r-lib/actions/setup-r@v2
         with:
           use-public-rspm: true
@@ -35,3 +45,10 @@ jobs:
           args: 'c("--ignore-vignettes", "--as-cran")'
           build_args: 'c("--no-build-vignettes", "--no-manual")'
           working-directory: DecoFlexR/
+
+      # The other versions must give these results too.
+      - name: Compare the results with the reference cases
+        run: |
+          R CMD INSTALL ../DecoFlexR
+          Rscript generate.R --check
+        working-directory: reference_cases

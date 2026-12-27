@@ -15,19 +15,28 @@
 #![forbid(unsafe_code)]
 
 mod cells;
+mod cluster;
 mod deconvolution;
+#[cfg(feature = "h5ad")]
+mod h5ad;
 mod markers;
 mod metrics;
+mod p_values;
+#[cfg(feature = "plots")]
+pub mod plots;
 mod read;
 mod reference;
 mod table;
 mod tree;
 
 pub use cells::Cells;
+pub use cluster::{correlations, linkage, Distance, LinkageMethod, Merge};
 pub use deconvolution::{deconvolve, deconvolve_tree, simulate, Level, Options};
-pub use markers::{find_markers, select_markers, GroupMarkers, Marker};
-pub use metrics::{evaluate, Accuracy, Metrics};
-pub use reference::{build_reference, pseudo_bulk, ReferenceType};
+pub use markers::{find_markers, select_markers, GroupMarkers, Marker, MarkerStrategy};
+pub use metrics::{compare_conditions, evaluate, Accuracy, Change, Metrics};
+pub use nmmflex;
+pub use p_values::Test;
+pub use reference::{build_reference, build_reference_with_sizes, pseudo_bulk, ReferenceType};
 pub use table::Table;
 pub use tree::{discover, DiscoverOptions, Node};
 

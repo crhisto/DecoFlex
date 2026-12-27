@@ -2,6 +2,7 @@ package decoflex
 
 import (
 	"bufio"
+	"compress/gzip"
 	"errors"
 	"fmt"
 	"io"
@@ -12,7 +13,8 @@ import (
 
 // ReadCells reads the counts of the cells (Matrix Market, genes x cells), the
 // names of the genes (the first column of a file without header) and the
-// annotation of the cells (a table with header, in the order of the counts).
+// annotation of the cells (a table with header, in the order of the counts). The
+// files can be compressed with gzip. See the package h5ad for the files of AnnData.
 // typeColumn and sampleColumn are names of columns of the annotation; without
 // the second (""), all the cells are from the same sample. Cells with the type NA
 // are not used.
@@ -128,7 +130,8 @@ func (c *Cells) readCounts(path string) error {
 }
 
 // ReadTable reads a table separated by tabs or commas, with the names of the rows
-// in the first column and the ones of the columns in the header.
+// in the first column and the ones of the columns in the header. It can be compressed
+// with gzip.
 func ReadTable(path string) (*Table, error) {
 	header, rows, err := readRows(path)
 	if err != nil {
@@ -209,7 +212,15 @@ func readLines(path string, do func(line string) error) error {
 		return err
 	}
 	defer file.Close()
-	lines := bufio.NewScanner(file)
+	reader := bufio.NewReader(file)
+	lines := bufio.NewScanner(reader)
+	if start, _ := reader.Peek(2); string(start) == "\x1f\x8b" {
+		plain, err := gzip.NewReader(reader)
+		if err != nil {
+			return fmt.Errorf("decoflex: %s: %w", path, err)
+		}
+		lines = bufio.NewScanner(plain)
+	}
 	lines.Buffer(nil, 1<<30)
 	for lines.Scan() {
 		if line := strings.TrimSuffix(lines.Text(), "\r"); line != "" {
@@ -218,5 +229,8 @@ func readLines(path string, do func(line string) error) error {
 			}
 		}
 	}
-	return lines.Err()
+	if err := lines.Err(); err != nil {
+		return fmt.Errorf("decoflex: %s: %w", path, err)
+	}
+	return nil
 }

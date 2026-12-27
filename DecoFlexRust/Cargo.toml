@@ -7,5 +7,14 @@ description = "Tree-guided cell type deconvolution of bulk data with single-cell
 license = "GPL-3.0-or-later"
 repository = "https://github.com/crhisto/DecoFlex"
 
+[features]
+h5ad = ["dep:hdf5-pure"] # to read the files of AnnData; needs Rust 1.89
+plots = ["dep:plotters"]
+
 [dependencies]
+flate2 = "1.0"
+hdf5-pure = { version = "0.48", optional = true }
 nmmflex = { git = "https://github.com/crhisto/NMMFlex", rev = "7852dc6155a613866a331392b7dda6247214bbc9" }
+plotters = { version = "0.3.7", default-features = false, features = ["line_series", "svg_backend"], optional = true }
+rand_mt = { version = "4.2", default-features = false }
+special = "0.11"

@@ -98,3 +98,57 @@ test_that("The options of a node of the hierarchy are used and reported", {
     result$accumulative_corr_markers$reason_added ==
       "minimum_markers_parameter"]))), rep(7, 5))
 })
+
+test_that("The p-values are the ones of the tests of R", {
+  values <- methods::as(Biobase::exprs(eset), "CsparseMatrix")
+  is_a1 <- eset$celltype == "A1"
+  p_values <- function(test) {
+    result <- quietly(FindMarkers.proxy(
+      values, eset$celltype, "A1", c("A2", "A3", "B1", "B2"),
+      test.use.value = test, param.logfc.threshold = 0.1))
+    setNames(result$p_val, rownames(result))
+  }
+  expected <- function(genes, test) {
+    sapply(genes, function(gene) test(values[gene, is_a1], values[gene, !is_a1]))
+  }
+
+  found <- p_values("wilcox")
+  expect_gt(length(found), 20)
+  expect_equal(found, expected(names(found), function(x, y) {
+    wilcox.test(x, y, exact = FALSE)$p.value
+  }))
+  found <- p_values("t")
+  expect_equal(found, expected(names(found), function(x, y) t.test(x, y)$p.value))
+  found <- p_values("poisson")
+  expect_equal(found, expected(names(found), function(x, y) {
+    model <- glm(c(x, y) ~ rep(1:2, c(length(x), length(y))), family = "poisson")
+    summary(model)$coefficients[2, 4]
+  }))
+})
+
+test_that("The names of the genes are not changed", {
+  renamed <- Biobase::exprs(eset)
+  rownames(renamed) <- sub("gene", "HLA_", rownames(renamed))
+  rownames(profiles) <- rownames(renamed)
+  renamed <- getESET(renamed, fdata = rownames(renamed), pdata = Biobase::pData(eset))
+  markers <- quietly(calculate_markers(renamed, profiles, "celltype",
+                                       verbose = FALSE))
+
+  expect_equal(markers$total_markers,
+               sub("gene", "HLA_", quietly(select_markers())$total_markers))
+})
+
+test_that("The genes without p-value are markers only with convert_inf_to_zero", {
+  # bimod has no p-value if all the values that are not zero are the same
+  counts <- Biobase::exprs(eset)
+  counts["gene1", ] <- as.numeric(eset$celltype == "A1")
+  same_value <- getESET(counts, fdata = rownames(counts), pdata = Biobase::pData(eset))
+  markers <- function(marker_strategy) {
+    quietly(select_markers(same_value, test.use.value = "bimod",
+                           param.logfc.threshold = 0.5,
+                           marker_strategy = marker_strategy))$total_markers
+  }
+
+  expect_false("gene1" %in% markers("keep_default_values"))
+  expect_true("gene1" %in% markers("convert_inf_to_zero"))
+})

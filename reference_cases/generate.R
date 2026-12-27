@@ -4,14 +4,23 @@
 #
 #   Rscript generate.R
 #
+# With --check it writes nothing, and fails if the answers of R are not the ones of
+# cases.txt anymore.
+#
 # Data: counts.mtx (genes x cells), genes.txt, cells.tsv and bulk.tsv.
 # Answers: cases.txt, with one record per line and its fields separated by tabs.
-#   size, basis      reference of the cell types: cell sizes and profiles
-#   test             Wilcoxon test of one gene, for one cell type against the rest
+#   size, basis      reference of the cell types: cell sizes and profiles. The
+#                    ones of own_sizes use other cell sizes
+#   test             test of one gene, for one cell type against the rest: p-value,
+#                    log2 fold change and adjusted p-value
 #   discovery        tree found from the data
+#   cluster          clustering of the first 30 cells with a distance and a method,
+#                    cut in 4 and in 10 groups
 #   bulk, truth      pseudo bulk of the cells and its true proportions
 #   mix, metric      true proportions of the bulk, and accuracy of the `others`
 #                    case rounded to 3 digits
+#   condition        p-value of the t-test between the true proportions of the
+#                    first two samples of the bulk and the other three
 #   case             name, tree and options of a deconvolution, followed by its
 #                    group (ordered markers of a group), markers (final ones of
 #                    the level), level (proportions inside the level) and
@@ -19,6 +28,7 @@
 #                    the tree: 0 is the root and 0.2 its second branch.
 
 suppressMessages(library(DecoFlex))
+check <- "--check" %in% commandArgs(trailingOnly = TRUE)
 
 set.seed(2024)
 celltypes <- c("A1", "A2", "A3", "B1", "B2", "C1")
@@ -61,17 +71,19 @@ bulk <- matrix(rpois(length(genes) * 5, 200 * profiles[, celltypes] %*% mix),
 bulk <- bulk[sample(setdiff(genes, c("g3", "g50"))), ]
 rownames(bulk)[1] <- "only_in_bulk"
 
-entries <- which(counts > 0, arr.ind = TRUE)
-writeLines(c("%%MatrixMarket matrix coordinate integer general",
-             paste(nrow(counts), ncol(counts), nrow(entries)),
-             paste(entries[, 1], entries[, 2], counts[entries])), "counts.mtx")
-writeLines(genes, "genes.txt")
-write_table <- function(x, file) {
-  write.table(x, file, sep = "\t", quote = FALSE, row.names = FALSE)
+if (!check) {
+  entries <- which(counts > 0, arr.ind = TRUE)
+  writeLines(c("%%MatrixMarket matrix coordinate integer general",
+               paste(nrow(counts), ncol(counts), nrow(entries)),
+               paste(entries[, 1], entries[, 2], counts[entries])), "counts.mtx")
+  writeLines(genes, "genes.txt")
+  write_table <- function(x, file) {
+    write.table(x, file, sep = "\t", quote = FALSE, row.names = FALSE)
+  }
+  write_table(data.frame(cell = colnames(counts), type = type,
+                         sample = sample_name), "cells.tsv")
+  write_table(data.frame(gene = rownames(bulk), bulk), "bulk.tsv")
 }
-write_table(data.frame(cell = colnames(counts), type = type,
-                       sample = sample_name), "cells.tsv")
-write_table(data.frame(gene = rownames(bulk), bulk), "bulk.tsv")
 
 # 2. Answers ------------------------------------------------------------------
 output <- NULL
@@ -99,16 +111,27 @@ for (sample_var in c("sample", "one_sample")) {
   }
 }
 
+own_sizes <- setNames(c(500, 100, 300, 200, 400, 600), celltypes)
+reference <- quietly(decoflex_build_cell_reference(
+  single_cell, ct.sub = celltypes, ct.varname = "type", sample = "sample",
+  ct.cell.size = own_sizes))$detailed
+record("size", "own_sizes", number(reference$sum.mat))
+for (gene in rownames(reference$basis.mvw)) {
+  record("basis", "own_sizes", "basis.mvw", gene,
+         number(reference$basis.mvw[gene, ]))
+}
+
 in_tree <- single_cell[, single_cell$type %in% celltypes]
-seurat <- quietly(Seurat::CreateSeuratObject(Biobase::exprs(in_tree)))
-Seurat::Idents(seurat) <- in_tree$type
-for (one in c("A1", "C1")) {
-  test <- quietly(Seurat::FindMarkers(
-    seurat, ident.1 = one, ident.2 = setdiff(celltypes, one),
-    logfc.threshold = 0.25, only.pos = TRUE))
-  for (gene in rownames(test)) {
-    record("test", one, gene, number(test[gene, c("p_val", "avg_log2FC",
-                                                  "p_val_adj")]))
+values <- as(Biobase::exprs(in_tree), "CsparseMatrix")
+for (test in c("wilcox", "bimod", "t", "negbinom", "poisson", "LR")) {
+  for (one in c("A1", "C1")) {
+    found <- quietly(DecoFlex:::FindMarkers.proxy(
+      values, in_tree$type, one, setdiff(celltypes, one), test.use.value = test,
+      param.logfc.threshold = 0.25))
+    for (gene in rownames(found)) {
+      record("test", test, one, gene,
+             number(found[gene, c("p_val", "avg_log2FC", "p_val_adj")]))
+    }
   }
 }
 
@@ -144,6 +167,17 @@ for (k in 2:3) {
   record("discovery", k, tree_text(root), number(root$optimum$value_joint_cor))
 }
 
+similarity <- cor(counts[, 1:30])
+for (distance in c("euclidean", "maximum", "manhattan", "canberra")) {
+  for (method in c("average", "complete", "single", "mcquitty", "ward.D",
+                   "ward.D2", "centroid", "median")) {
+    merges <- hclust(dist(similarity, distance), method)
+    for (k in c(4, 10)) {
+      record("cluster", distance, method, k, number(cutree(merges, k)))
+    }
+  }
+}
+
 pseudo <- quietly(generateBulk_allcells(single_cell, "type", "sample"))
 mixture <- as.matrix(Biobase::exprs(pseudo$pseudo_eset))
 for (gene in genes) record("bulk", gene, number(mixture[gene, c("s1", "s2", "s3")]))
@@ -154,6 +188,7 @@ for (one in all_types) {
 one_level <- celltypes
 two_levels <- list(c("A1", "A2", "A3"), c("B1", "B2"), "C1")
 three_levels <- list(list(c("A1", "A2"), "A3"), c("B1", "B2", "C1"))
+big_group <- list(c("A1", "A2", "A3", "B1", "B2"), "C1")
 cases <- list(
   list("one_level", one_level, list()),
   list("one_level_basis", one_level, list(reference_type = "basis")),
@@ -179,7 +214,14 @@ cases <- list(
        list(minimum_markers = 2, min_delta_cor_threshold = 0.01)),
   list("fold_change_order", two_levels,
        list(ordering_strategy = "foldchange_pvalue")),
-  list("filter", two_levels, list(filter_markers = c("g1", "g2", "g22")))
+  list("filter", two_levels, list(filter_markers = c("g1", "g2", "g22"))),
+  list("test_bimod", two_levels, list(test.use.value = "bimod")),
+  list("test_t", two_levels, list(test.use.value = "t")),
+  list("test_negbinom", two_levels, list(test.use.value = "negbinom")),
+  list("test_poisson", two_levels, list(test.use.value = "poisson")),
+  list("test_LR", two_levels, list(test.use.value = "LR")),
+  list("big_group", big_group, list()),
+  list("threshold_cut", big_group, list(marker_strategy = "threshold_cut"))
 )
 
 group_name <- function(name) {
@@ -236,4 +278,28 @@ for (case in cases) {
   }
 }
 
-writeLines(output, "cases.txt")
+for (one in celltypes) {
+  record("condition", one, number(t.test(mix[one, 1:2], mix[one, 3:5])$p.value))
+}
+
+# 3. Write them, or compare them with the ones of the file ---------------------
+if (!check) {
+  writeLines(output, "cases.txt")
+} else {
+  fields <- function(lines) unlist(strsplit(lines, "[\t ]"))
+  expected <- fields(readLines("cases.txt"))
+  found <- fields(output)
+  if (length(found) != length(expected)) {
+    stop("R has ", length(found), " values and cases.txt ", length(expected))
+  }
+  numbers <- suppressWarnings(cbind(as.numeric(found), as.numeric(expected)))
+  same <- found == expected |
+    (!is.na(rowSums(numbers)) &
+       abs(numbers[, 1] - numbers[, 2]) <= 1e-6 * pmax(abs(numbers[, 2]), 1e-3))
+  if (!all(same)) {
+    first <- which(!same)[1]
+    stop(sum(!same), " values of R are not the ones of cases.txt. The first one is ",
+         found[first], " instead of ", expected[first])
+  }
+  message("The ", length(found), " values are the ones of cases.txt")
+}

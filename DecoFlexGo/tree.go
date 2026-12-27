@@ -2,7 +2,6 @@ package decoflex
 
 import (
 	"fmt"
-	"math"
 	"regexp"
 	"slices"
 	"strings"
@@ -137,6 +136,8 @@ type DiscoverOptions struct {
 	MaxK        int  // maximal number of groups of a level
 	MaxSingles  int  // maximal number of groups of a level with one cell type
 	AllGenes    bool // do not filter the genes with the markers
+	Distance    Distance
+	Method      LinkageMethod
 }
 
 // DefaultDiscoverOptions returns the defaults of the R package.
@@ -155,7 +156,7 @@ func Discover(c *Cells, cellTypes []string, opts DiscoverOptions) (*Node, error)
 	if cellTypes == nil {
 		cellTypes = appearance(c.Types)
 	}
-	reference, err := referenceOf(c, c.Types, cellTypes, BasisMVW, opts.Threads)
+	reference, err := referenceOf(c, c.Types, cellTypes, BasisMVW, nil, opts.Threads)
 	if err != nil {
 		return nil, err
 	}
@@ -176,8 +177,12 @@ func divide(c *Cells, reference *Table, opts *DiscoverOptions) (*Node, error) {
 	node := NewNode(reference.Cols)
 	node.JointCorrelation = 1
 	var best [][]string
+	merges, err := Linkage(reference, opts.Distance, opts.Method)
+	if err != nil {
+		return nil, err
+	}
 	for k := 2; k <= min(opts.MaxK, len(reference.Cols)-1); k++ {
-		groups := cluster(reference, k)
+		groups := cut(reference.Cols, merges, k)
 		singles, groupOf := 0, map[string]string{}
 		for i, group := range groups {
 			if len(group) == 1 {
@@ -191,7 +196,7 @@ func divide(c *Cells, reference *Table, opts *DiscoverOptions) (*Node, error) {
 			continue
 		}
 		labels := relabel(c.Types, groupOf)
-		profiles, err := referenceOf(c, labels, appearance(labels), BasisMVW, opts.Threads)
+		profiles, err := referenceOf(c, labels, appearance(labels), BasisMVW, nil, opts.Threads)
 		if err != nil {
 			return nil, err
 		}
@@ -205,7 +210,7 @@ func divide(c *Cells, reference *Table, opts *DiscoverOptions) (*Node, error) {
 	for _, group := range best {
 		child := NewNode(group)
 		if len(group) >= opts.MinSizeLeaf {
-			profiles, err := referenceOf(c, c.Types, group, BasisMVW, opts.Threads)
+			profiles, err := referenceOf(c, c.Types, group, BasisMVW, nil, opts.Threads)
 			if err != nil {
 				return nil, err
 			}
@@ -223,62 +228,6 @@ func relabel(types []string, groupOf map[string]string) []string {
 	out := make([]string, len(types))
 	for i, t := range types {
 		out[i] = groupOf[t]
-	}
-	return out
-}
-
-// cluster joins the columns in k groups, by average linkage of the distances
-// between their correlations with all of them.
-func cluster(reference *Table, k int) [][]string {
-	n := len(reference.Cols)
-	correlation := make([][]float64, n)
-	for a := range correlation {
-		correlation[a] = make([]float64, n)
-		for b := range correlation[a] {
-			correlation[a][b] = pearson(reference.column(a), reference.column(b))
-		}
-	}
-	groups := make([][]int, n)
-	distance := make([][]float64, n)
-	for a := range distance {
-		groups[a] = []int{a}
-		distance[a] = make([]float64, n)
-		for b := range distance[a] {
-			sum := 0.0
-			for i := range n {
-				difference := correlation[a][i] - correlation[b][i]
-				sum += difference * difference
-			}
-			distance[a][b] = math.Sqrt(sum)
-		}
-	}
-	for ; n > k; n-- {
-		x, y := 0, 1
-		for a := range n {
-			for b := a + 1; b < n; b++ {
-				if distance[a][b] < distance[x][y] {
-					x, y = a, b
-				}
-			}
-		}
-		sizeX, sizeY := float64(len(groups[x])), float64(len(groups[y]))
-		for i := range n {
-			mean := (distance[x][i]*sizeX + distance[y][i]*sizeY) / (sizeX + sizeY)
-			distance[x][i], distance[i][x] = mean, mean
-		}
-		groups[x] = append(groups[x], groups[y]...)
-		slices.Sort(groups[x])
-		groups, distance = slices.Delete(groups, y, y+1), slices.Delete(distance, y, y+1)
-		for i := range distance {
-			distance[i] = slices.Delete(distance[i], y, y+1)
-		}
-	}
-	slices.SortFunc(groups, slices.Compare)
-	out := make([][]string, k)
-	for i, group := range groups {
-		for _, column := range group {
-			out[i] = append(out[i], reference.Cols[column])
-		}
 	}
 	return out
 }

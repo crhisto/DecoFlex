@@ -2,6 +2,7 @@ package decoflex
 
 import (
 	"errors"
+	"fmt"
 	"maps"
 	"slices"
 
@@ -17,6 +18,8 @@ type Options struct {
 
 	Markers        []string // used as they are, instead of finding them
 	FilterMarkers  []string // genes that are never markers
+	Test           Test     // Wilcoxon if it is empty
+	MarkerStrategy MarkerStrategy
 	LogFCThreshold float64
 	PValueAdj      float64
 	// FoldChangeFirst orders the markers by fold change and then by p-value.
@@ -54,6 +57,20 @@ func DefaultOptions() Options {
 		MinDeltaCorThreshold: 0.05, MaxIterations: 10000, DeltaThreshold: 1e-10}
 }
 
+func (o *Options) check() error {
+	switch o.Test {
+	case "", Wilcoxon, WelchT, Bimod, NegativeBinomial, Poisson, LogisticRegression:
+	default:
+		return fmt.Errorf("decoflex: the test %q does not exist", o.Test)
+	}
+	switch o.MarkerStrategy {
+	case "", ConvertInfToZero, ThresholdCut:
+	default:
+		return fmt.Errorf("decoflex: the marker strategy %q does not exist", o.MarkerStrategy)
+	}
+	return nil
+}
+
 // Level is the result of one node of the tree. The tables are of cell types, or
 // groups, x samples.
 type Level struct {
@@ -64,6 +81,7 @@ type Level struct {
 	MarkersByGroup []GroupMarkers // candidates
 	Children       []*Level       // the nodes with more than one cell type
 	Metrics        *Metrics       // of Relative, if the truth is given
+	History        []nmmflex.Step // divergence of each iteration
 }
 
 // Deconvolve returns the proportions (cell types x samples) of the bulk data
@@ -71,6 +89,11 @@ type Level struct {
 // markers (nil), it uses all the genes in both. A sample without expression in
 // them has NaN proportions.
 func Deconvolve(bulk, reference *Table, markers []string, opts Options) (*Table, error) {
+	proportions, _, err := deconvolve(bulk, reference, markers, opts)
+	return proportions, err
+}
+
+func deconvolve(bulk, reference *Table, markers []string, opts Options) (*Table, []nmmflex.Step, error) {
 	known := positions(reference.Rows)
 	if markers != nil {
 		chosen := map[string]int{}
@@ -86,15 +109,15 @@ func Deconvolve(bulk, reference *Table, markers []string, opts Options) (*Table,
 		return !ok
 	})
 	if len(genes) == 0 {
-		return nil, errors.New("decoflex: the bulk data does not have any gene of the reference or the markers")
+		return nil, nil, errors.New("decoflex: the bulk data does not have any gene of the reference or the markers")
 	}
 	w, err := reference.Select(genes, nil)
 	if err != nil {
-		return nil, err
+		return nil, nil, err
 	}
 	x, err := bulk.Select(genes, nil)
 	if err != nil {
-		return nil, err
+		return nil, nil, err
 	}
 	settings := nmmflex.DefaultOptions()
 	settings.FixedW = w.Matrix
@@ -103,9 +126,9 @@ func Deconvolve(bulk, reference *Table, markers []string, opts Options) (*Table,
 	settings.Threads = opts.Threads
 	result, err := nmmflex.Deconvolve(x.Matrix, nil, nil, len(reference.Cols), settings)
 	if err != nil {
-		return nil, err
+		return nil, nil, err
 	}
-	return &Table{reference.Cols, bulk.Cols, result.H}, nil
+	return &Table{reference.Cols, bulk.Cols, result.H}, result.History, nil
 }
 
 // DeconvolveTree separates the groups of each node of the tree with a reference
@@ -117,6 +140,9 @@ func DeconvolveTree(bulk *Table, c *Cells, tree *Node, truth *Table, opts Option
 		return nil, err
 	}
 	if err := tree.check(appearance(c.Types)); err != nil {
+		return nil, err
+	}
+	if err := opts.check(); err != nil {
 		return nil, err
 	}
 	r := &run{bulk: bulk, cells: c, tree: tree, truth: truth}
@@ -151,7 +177,7 @@ func (r *run) level(node *Node, opts Options, shared map[string]bool, parent []f
 
 	var err error
 	if parent == nil && (opts.UseGlobalMarkers || opts.IncludeOtherBranches) {
-		all, err := referenceOf(c, c.Types, node.CellTypes, opts.Reference, opts.Threads)
+		all, err := referenceOf(c, c.Types, node.CellTypes, opts.Reference, nil, opts.Threads)
 		if err != nil {
 			return nil, err
 		}
@@ -159,7 +185,7 @@ func (r *run) level(node *Node, opts Options, shared map[string]bool, parent []f
 			return nil, err
 		}
 	}
-	reference, err := referenceOf(c, labels, groups, opts.Reference, opts.Threads)
+	reference, err := referenceOf(c, labels, groups, opts.Reference, nil, opts.Threads)
 	if err != nil {
 		return nil, err
 	}
@@ -184,19 +210,20 @@ func (r *run) level(node *Node, opts Options, shared map[string]bool, parent []f
 				mixed[i] = t
 			}
 		}
-		reference, err = referenceOf(c, mixed, slices.Concat(groups, others), opts.Reference, opts.Threads)
+		reference, err = referenceOf(c, mixed, slices.Concat(groups, others), opts.Reference, nil, opts.Threads)
 		if err != nil {
 			return nil, err
 		}
-		all, err := Deconvolve(r.bulk, reference, slices.Concat(level.Markers, r.treeMarkers), opts)
+		all, history, err := deconvolve(r.bulk, reference, slices.Concat(level.Markers, r.treeMarkers), opts)
 		if err != nil {
 			return nil, err
 		}
+		level.History = history
 		if level.Relative, err = all.Select(groups, nil); err != nil {
 			return nil, err
 		}
 		level.Relative.toProportions()
-	} else if level.Relative, err = Deconvolve(r.bulk, reference, level.Markers, opts); err != nil {
+	} else if level.Relative, level.History, err = deconvolve(r.bulk, reference, level.Markers, opts); err != nil {
 		return nil, err
 	}
 	level.Proportions = level.Relative
@@ -308,7 +335,7 @@ func (r *run) markersInSeveralGroups(node *Node, opts Options) (map[string]bool,
 			continue
 		}
 		reference, err := referenceOf(r.cells, r.cells.Types, sorted(child.CellTypes),
-			opts.Reference, opts.Threads)
+			opts.Reference, nil, opts.Threads)
 		if err != nil {
 			return nil, err
 		}

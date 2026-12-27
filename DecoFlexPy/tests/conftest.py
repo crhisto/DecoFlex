@@ -1,3 +1,4 @@
+import os
 from collections import defaultdict
 from pathlib import Path
 
@@ -6,6 +7,8 @@ import numpy as np
 import pandas as pd
 import pytest
 from scipy.io import mmread
+
+os.environ["MPLBACKEND"] = "Agg"  # the plots are not shown
 
 FOLDER = Path(__file__).parents[2] / "reference_cases"
 TYPES = ["A1", "A2", "A3", "B1", "B2", "C1"]

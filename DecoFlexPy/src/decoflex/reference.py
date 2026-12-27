@@ -9,21 +9,29 @@ from ._cells import Cells, appearance, codes_of, sums_by
 
 
 def build_reference(
-    adata, cell_type, sample=None, cell_types=None, reference_type="basis.mvw"
+    adata, cell_type, sample=None, cell_types=None, reference_type="basis.mvw",
+    cell_sizes=None,
 ):
     """Mean expression profile of each cell type, as in SCDC.
 
     adata holds the counts, with cells in rows. cell_type and sample are the names
     of columns of adata.obs. 'basis.mvw' divides each gene by its maximal variance
-    between cell types before building the profiles, and 'basis' does not. Returns
-    a data frame with genes in rows and cell types in columns.
+    between cell types before building the profiles, and 'basis' does not. The sum
+    of each profile is the mean number of counts of its cells, or the one in
+    cell_sizes, a dictionary with all the cell types. Returns a data frame with genes
+    in rows and cell types in columns.
     """
     cells = Cells.from_anndata(adata, cell_type, sample)
     groups = appearance(cells.types) if cell_types is None else list(cell_types)
-    return reference_of(cells, cells.types, groups, reference_type)
+    if cell_sizes is not None:
+        missing = [name for name in groups if name not in cell_sizes]
+        if missing:
+            raise ValueError(f"These cell types are not in cell_sizes: {missing}")
+        cell_sizes = np.array([cell_sizes[name] for name in groups], float)
+    return reference_of(cells, cells.types, groups, reference_type, cell_sizes)
 
 
-def reference_of(cells, groups_of_cells, groups, reference_type):
+def reference_of(cells, groups_of_cells, groups, reference_type, cell_sizes=None):
     if reference_type not in ("basis", "basis.mvw"):
         raise ValueError(f"reference_type must be 'basis' or 'basis.mvw', not "
                          f"{reference_type!r}")
@@ -46,7 +54,7 @@ def reference_of(cells, groups_of_cells, groups, reference_type):
     with np.errstate(divide="ignore", invalid="ignore"):
         # A group that is not in a sample is left out of its means (NaN).
         size = (sums.sum(axis=1) / n_cells).reshape(n_groups, n_samples)
-        size = np.nanmean(size, axis=1)
+        size = np.nanmean(size, axis=1) if cell_sizes is None else cell_sizes
         if reference_type == "basis.mvw":
             weight = np.sqrt(_variance_weights(cells.x, pair, n_cells, sums,
                                                expressed, n_groups, n_samples))

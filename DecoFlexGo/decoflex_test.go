@@ -2,8 +2,12 @@ package decoflex
 
 import (
 	"bufio"
+	"bytes"
+	"compress/gzip"
 	"math"
 	"os"
+	"path/filepath"
+	"reflect"
 	"slices"
 	"strconv"
 	"strings"
@@ -132,6 +136,10 @@ func testOptions(t *testing.T, text string) (opts Options, sample string) {
 			opts.FoldChangeFirst = value == "foldchange_pvalue"
 		case "filter_markers":
 			opts.FilterMarkers = strings.Split(value, ",")
+		case "test.use.value":
+			opts.Test = Test(value)
+		case "marker_strategy":
+			opts.MarkerStrategy = MarkerStrategy(value)
 		default:
 			t.Fatalf("unknown option %s", name)
 		}
@@ -228,32 +236,138 @@ func TestReference(t *testing.T) {
 	}
 }
 
-func TestWilcoxon(t *testing.T) {
+func TestReferenceWithSizes(t *testing.T) {
 	records, _ := readCases(t)
-	opts := DefaultOptions()
-	opts.LogFCThreshold, opts.PValueAdj = 0.25, 2
-	found, err := FindMarkers(readTestCells(t, "", false), types, opts)
+	sizes, want := map[string]float64{}, []float64(nil)
+	for _, r := range records {
+		if r[1] == "own_sizes" && r[0] == "size" {
+			for i, v := range numbers(t, r[2]) {
+				sizes[types[i]] = v
+			}
+		} else if r[1] == "own_sizes" {
+			want = append(want, numbers(t, r[4])...)
+		}
+	}
+	c := readTestCells(t, "sample", false)
+	reference, err := BuildReferenceWithSizes(c, types, BasisMVW, sizes)
 	if err != nil {
 		t.Fatal(err)
 	}
-	got := map[string]Marker{}
-	for _, g := range found {
-		if g.Group == "A1" || g.Group == "C1" {
-			for _, m := range g.Markers {
-				got[g.Group+m.Gene] = m
+	close(t, "reference", reference.Data, want, 0, 1e-9)
+	delete(sizes, "A1")
+	if _, err := BuildReferenceWithSizes(c, types, BasisMVW, sizes); err == nil {
+		t.Error("a type without size was accepted")
+	}
+}
+
+func TestMarkerTests(t *testing.T) {
+	records, _ := readCases(t)
+	c := readTestCells(t, "", false)
+	for _, test := range []Test{Wilcoxon, Bimod, WelchT, NegativeBinomial, Poisson, LogisticRegression} {
+		opts := DefaultOptions()
+		opts.LogFCThreshold, opts.PValueAdj, opts.Test = 0.25, 2, test
+		found, err := FindMarkers(c, types, opts)
+		if err != nil {
+			t.Fatal(err)
+		}
+		got := map[string]Marker{}
+		for _, g := range found {
+			if g.Group == "A1" || g.Group == "C1" {
+				for _, m := range g.Markers {
+					got[g.Group+m.Gene] = m
+				}
+			}
+		}
+		n := 0
+		for _, r := range records {
+			if r[0] == "test" && Test(r[1]) == test {
+				n++
+				m := got[r[2]+r[3]]
+				close(t, strings.Join(r[1:4], " "), []float64{m.PValue, m.Log2FoldChange, m.PValueAdj},
+					numbers(t, r[4]), 0, 1e-8)
+			}
+		}
+		if n == 0 || n != len(got) {
+			t.Errorf("%s: got %d genes, want %d", test, len(got), n)
+		}
+	}
+}
+
+func TestGenesWithoutPValue(t *testing.T) {
+	// Bimod does not have it if all the values that are not zero are the same.
+	c := &Cells{Genes: []string{"g1", "g2"}, Start: []int{0, 4, 8}, Cell: []int32{0, 1, 2, 3, 4, 5, 6, 7},
+		Value: []float64{1, 1, 1, 1, 1, 2, 3, 4}, Types: strings.Split("AAAABBBB", "")}
+	opts := DefaultOptions()
+	opts.LogFCThreshold, opts.PValueAdj, opts.Test = 0.5, 2, Bimod
+	for strategy, want := range map[MarkerStrategy][]string{"": nil, ConvertInfToZero: {"g1"}} {
+		opts.MarkerStrategy = strategy
+		found, err := FindMarkers(c, []string{"A", "B"}, opts)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if got := found[0].genes(); len(got) != len(want) {
+			t.Errorf("%q: got %q, want %q", strategy, got, want)
+		}
+	}
+}
+
+func TestClustering(t *testing.T) {
+	records, _ := readCases(t)
+	c := readTestCells(t, "", true)
+	cells := NewTable(c.Genes, make([]string, 30))
+	for i := range cells.Cols {
+		cells.Cols[i] = strconv.Itoa(i)
+	}
+	for gene := range c.Genes {
+		for i := c.Start[gene]; i < c.Start[gene+1]; i++ {
+			if c.Cell[i] < 30 {
+				cells.Set(gene, int(c.Cell[i]), c.Value[i])
 			}
 		}
 	}
 	n := 0
 	for _, r := range records {
-		if r[0] == "test" {
-			n++
-			m := got[r[1]+r[2]]
-			close(t, r[1]+" "+r[2], []float64{m.PValue, m.Log2FoldChange, m.PValueAdj}, numbers(t, r[3]), 0, 1e-9)
+		if r[0] != "cluster" {
+			continue
+		}
+		n++
+		merges, err := Linkage(cells, Distance(r[1]), LinkageMethod(r[2]))
+		if err != nil {
+			t.Fatal(err)
+		}
+		k, _ := strconv.Atoi(r[3])
+		got := make([]float64, 30)
+		for g, group := range cut(cells.Cols, merges, k) {
+			for _, name := range group {
+				i, _ := strconv.Atoi(name)
+				got[i] = float64(g + 1)
+			}
+		}
+		close(t, strings.Join(r[1:4], " "), got, numbers(t, r[4]), 0, 0)
+	}
+	if n != 64 {
+		t.Errorf("got %d clusterings, want 64", n)
+	}
+}
+
+func TestCompareConditions(t *testing.T) {
+	records, _ := readCases(t)
+	truth, want := NewTable(nil, strings.Split("12345", "")), map[string]string{}
+	for _, r := range records {
+		if r[0] == "mix" {
+			truth.Rows = append(truth.Rows, r[1])
+			truth.Data = append(truth.Data, numbers(t, r[2])...)
+			truth.Matrix.Rows++
+		} else if r[0] == "condition" {
+			want[r[1]] = r[2]
 		}
 	}
-	if n != len(got) {
-		t.Errorf("got %d genes, want %d", len(got), n)
+	changes, err := CompareConditions(truth, []string{"1", "2"}, []string{"3", "4", "5"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, change := range changes {
+		close(t, change.CellType, []float64{change.PValue}, numbers(t, want[change.CellType]), 0, 1e-9)
 	}
 }
 
@@ -352,6 +466,41 @@ func TestParseTree(t *testing.T) {
 	}
 }
 
+// The answers are of R, for example 2 * pt(-8, 1000).
+func TestWelchTails(t *testing.T) {
+	for _, c := range [][3]float64{{8, 1000, 3.42666148239148e-15}, {0.01, 10, 0.992217974990971}, {0.9, 6, 0.402795234053857}, {1.1, 300, 0.272214010302037}, {30, 500, 7.21428888842829e-114}} {
+		// Two groups of the same size and variance have 2 * n - 2 degrees of freedom.
+		n := c[1]/2 + 1
+		close(t, "p-value", []float64{welch(n, c[0]*math.Sqrt(2/n), 1, n, 0, 1)}, c[2:], 0, 1e-11)
+	}
+}
+
+func TestReadCompressed(t *testing.T) {
+	names := []string{"counts.mtx", "genes.txt", "cells.tsv"}
+	paths := make([]string, len(names))
+	for i, name := range names {
+		plain, err := os.ReadFile(folder + name)
+		if err != nil {
+			t.Fatal(err)
+		}
+		var compressed bytes.Buffer
+		w := gzip.NewWriter(&compressed)
+		w.Write(plain)
+		w.Close()
+		paths[i] = filepath.Join(t.TempDir(), name+".gz")
+		if err := os.WriteFile(paths[i], compressed.Bytes(), 0o600); err != nil {
+			t.Fatal(err)
+		}
+	}
+	got, err := ReadCells(paths[0], paths[1], paths[2], "type", "sample")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if want := readTestCells(t, "sample", true); !reflect.DeepEqual(got, want) {
+		t.Error("the compressed files are read in another way")
+	}
+}
+
 func TestOptions(t *testing.T) {
 	c := readTestCells(t, "sample", false)
 	bulk, err := ReadTable(folder + "bulk.tsv")
@@ -440,6 +589,8 @@ func TestOptions(t *testing.T) {
 		{parse(text), func(o *Options) { o.LogFCThreshold = 20 }, "no marker genes"},
 		{parse(text), func(o *Options) { o.AllMarkers, o.PercentileMarkers = true, 2 }, "PercentileMarkers"},
 		{parse(text), func(o *Options) { o.Markers = []string{"none"} }, "any gene"},
+		{parse(text), func(o *Options) { o.Test = "roc" }, "test"},
+		{parse(text), func(o *Options) { o.MarkerStrategy = "none" }, "strategy"},
 	} {
 		if _, err := deconvolve(bad.tree, bad.change); err == nil || !strings.Contains(err.Error(), bad.want) {
 			t.Errorf("got the error %v, want %q", err, bad.want)

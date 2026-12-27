@@ -149,8 +149,21 @@ run_standard_deconvolution <- function(bulk_data_x,
     fixed_w = data.frame(as.matrix(references_w), check.names = FALSE),
     verbose = verbose)
 
-  # 6. We return the result of the deconvolution.
-  return(trans_mult_deco_to_R(deco_result))
+  result <- trans_mult_deco_to_R(deco_result)
+
+  # 6. The samples without expression can not be deconvoluted. NMMFlex returns
+  # -1 for them.
+  empty_samples <- which(Matrix::colSums(bulk_data_x) == 0)
+  if(length(empty_samples) > 0){
+    warning('The proportions of these samples are NA, since none of the ',
+            'markers is expressed in them: ',
+            paste(colnames(bulk_data_x)[empty_samples], collapse = ', '),
+            call. = FALSE)
+    result$h[, empty_samples] <- NA
+  }
+
+  # 7. We return the result of the deconvolution.
+  return(result)
 }
 
 #' @title Run Complete Deconvolution

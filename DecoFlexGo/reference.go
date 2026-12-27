@@ -25,10 +25,28 @@ func BuildReference(c *Cells, cellTypes []string, kind ReferenceType) (*Table, e
 	if cellTypes == nil {
 		cellTypes = appearance(c.Types)
 	}
-	return referenceOf(c, c.Types, cellTypes, kind, 0)
+	return referenceOf(c, c.Types, cellTypes, kind, nil, 0)
 }
 
-func referenceOf(c *Cells, labels, groups []string, kind ReferenceType, threads int) (*Table, error) {
+// BuildReferenceWithSizes is like BuildReference with the given sizes of the cells
+// of each type, instead of the mean of their total expression.
+func BuildReferenceWithSizes(c *Cells, cellTypes []string, kind ReferenceType, sizes map[string]float64) (*Table, error) {
+	if err := c.check(); err != nil {
+		return nil, err
+	}
+	if cellTypes == nil {
+		cellTypes = appearance(c.Types)
+	}
+	own := make([]float64, len(cellTypes))
+	for i, t := range cellTypes {
+		if own[i] = sizes[t]; !(own[i] > 0) {
+			return nil, fmt.Errorf("decoflex: the size of the cells of %q has to be positive", t)
+		}
+	}
+	return referenceOf(c, c.Types, cellTypes, kind, own, 0)
+}
+
+func referenceOf(c *Cells, labels, groups []string, kind ReferenceType, ownSizes []float64, threads int) (*Table, error) {
 	group := codes(labels, groups)
 	var used []string
 	for i, g := range group {
@@ -112,6 +130,9 @@ func referenceOf(c *Cells, labels, groups []string, kind ReferenceType, threads 
 			}
 		}
 		size[g] /= n
+	}
+	if ownSizes != nil {
+		size = ownSizes
 	}
 
 	if kind == BasisMVW {

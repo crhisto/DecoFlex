@@ -31,13 +31,13 @@ The same method is available in several languages. The versions in Python, Go an
 
 | Language | Where | When to use it |
 |---|---|---|
-| R | [DecoFlexR](DecoFlexR) | The reference version, with every feature and the plots. The rest of this page is about it. |
+| R | [DecoFlexR](DecoFlexR) | The reference version. The rest of this page is about it. |
 | Python | [DecoFlexPy](DecoFlexPy) | With `AnnData` objects and the Python tools for single cells. |
 | Go | [DecoFlexGo](DecoFlexGo) | As a command, or inside Go programs. |
 | Rust | [DecoFlexRust](DecoFlexRust) | As a command, or inside Rust programs. The fastest version. |
 
 - [Benchmarks](BENCHMARKS.md): speed, memory and results of the four versions.
-- [To-do list](TODO.md): what the other versions do not have yet.
+- [To-do list](TODO.md): what the other versions do not have, and what is pending.
 - [Reference cases](reference_cases): the results of R that the other versions have to reproduce.
 
 All of them run on [NMMFlex](https://github.com/crhisto/NMMFlex), each one on the version of its language, except R, which uses the Python one.

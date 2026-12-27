@@ -16,7 +16,10 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        rust-version: ['1.79', 'stable']
+        include:
+          - rust-version: '1.79'
+          - rust-version: 'stable'
+            features: '--all-features' # they need a newer version
     env:
       RUSTUP_TOOLCHAIN: ${{ matrix.rust-version }}
 
@@ -24,5 +27,5 @@ jobs:
       - uses: actions/checkout@v6
       - run: rustup toolchain install ${{ matrix.rust-version }} --profile minimal --component rustfmt,clippy
       - run: cargo fmt --check
-      - run: cargo clippy --locked --all-targets -- -D warnings
-      - run: cargo test --locked --release
+      - run: cargo clippy --locked --all-targets ${{ matrix.features }} -- -D warnings
+      - run: cargo test --locked --release ${{ matrix.features }}

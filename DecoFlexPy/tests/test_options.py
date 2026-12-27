@@ -1,5 +1,7 @@
 """What the answers of R do not cover."""
 
+from types import SimpleNamespace
+
 import numpy as np
 import pandas as pd
 import pytest
@@ -7,6 +9,7 @@ from conftest import TYPES
 from scipy.stats import mannwhitneyu
 
 import decoflex
+from decoflex import plots
 
 TREE = "((A1,A2,A3),(B1,B2),C1)"
 
@@ -92,6 +95,44 @@ def test_wilcoxon_against_scipy(in_tree):
         assert found.loc[gene, "p_val"] == pytest.approx(p, rel=1e-9)
 
 
+def test_genes_without_p_value(in_tree):
+    # bimod does not have it if all the values that are not zero are the same.
+    data = in_tree.copy()
+    data.X = data.X.toarray()
+    data.X[:, 0] = data.obs["type"] == "A1"
+    options = {"logfc_threshold": 0.5, "test": "bimod"}
+    found = decoflex.find_markers(data, "type", TYPES, **options)["A1"]
+    assert "g1" not in found.index
+    found = decoflex.find_markers(data, "type", TYPES, **options,
+                                  marker_strategy="convert_inf_to_zero")["A1"]
+    assert found.loc["g1", "p_val"] == 0
+
+
+def test_plots(bulk, in_tree):
+    reference = decoflex.build_reference(in_tree, "type", "sample", TYPES)
+    axes = plots.plot_dendrogram(reference, k=3)
+    assert sorted(t.get_text() for t in axes.get_xticklabels()) == TYPES
+    axes = plots.plot_correlations(reference)
+    assert len(axes.texts) == len(TYPES) ** 2
+    level = run(bulk, in_tree)
+    axes = plots.plot_convergence(level.history)
+    assert [line.get_label() for line in axes.get_lines()] == ["Total", "Change"]
+    assert len(axes.get_lines()[0].get_xdata()) == len(level.history)
+
+
+def test_grid_search():
+    def result(alpha, beta):
+        return SimpleNamespace(alpha=alpha, beta=beta, divergence_value=1 + alpha,
+                               delta_divergence_value=0.1)
+
+    table = decoflex.grid_search_table([result(a, b) for a in (0, 1) for b in (0, 2)])
+    assert list(table["divergence"]) == [1, 1, 2, 2]
+    axes = plots.plot_grid_search(table)
+    assert [t.get_text() for t in axes.texts] == ["1", "2", "1", "2"]
+    axes = plots.plot_grid_search(table[table["beta"] == 0])
+    assert axes.get_xlabel() == "alpha"
+
+
 def test_errors(bulk, in_tree):
     with pytest.raises(ValueError, match="no marker genes"):
         run(bulk, in_tree, logfc_threshold=20)
@@ -99,6 +140,12 @@ def test_errors(bulk, in_tree):
         run(bulk, in_tree, reference_type="mvw")
     with pytest.raises(ValueError, match="ordering_strategy"):
         run(bulk, in_tree, ordering_strategy="p")
+    with pytest.raises(ValueError, match="test must be"):
+        run(bulk, in_tree, test="roc")
+    with pytest.raises(ValueError, match="marker_strategy"):
+        run(bulk, in_tree, marker_strategy="keep_default_values")
+    with pytest.raises(ValueError, match="cell_sizes"):
+        decoflex.build_reference(in_tree, "type", cell_sizes={"A1": 1})
     with pytest.raises(ValueError, match="any gene in common"):
         run(bulk.add_prefix("x", axis=0), in_tree)
     with pytest.raises(ValueError, match="percentile_markers"):

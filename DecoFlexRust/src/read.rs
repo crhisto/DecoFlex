@@ -1,7 +1,9 @@
 use std::fmt::Display;
 use std::fs::File;
-use std::io::{BufRead, BufReader, Write};
+use std::io::{BufRead, BufReader, Read, Write};
 use std::str::FromStr;
+
+use flate2::read::MultiGzDecoder;
 
 use crate::table::positions;
 use crate::{error, Cells, Error, Result, Table};
@@ -12,7 +14,7 @@ impl Cells {
     /// the cells (a table with header, in the order of the counts). `type_column`
     /// and `sample_column` are names of columns of the annotation; without the
     /// second, all the cells are from the same sample. Cells with the type NA are
-    /// not used.
+    /// not used. The files can be compressed with gzip.
     pub fn read(
         counts: &str,
         genes: &str,
@@ -82,7 +84,8 @@ fn read_counts(path: &str, n_genes: usize, n_cells: usize) -> Result<Vec<(u32, u
 
 impl Table {
     /// Reads a table separated by tabs or commas, with the names of the rows in the
-    /// first column and the ones of the columns in the header.
+    /// first column and the ones of the columns in the header. It can be compressed
+    /// with gzip.
     pub fn read(path: &str) -> Result<Self> {
         let (mut header, rows) = read_rows(path)?;
         let cols = header.split_off(header.len() + 1 - rows[0].len());
@@ -162,7 +165,13 @@ fn read_rows(path: &str) -> Result<(Vec<String>, Vec<Vec<String>>)> {
 /// Calls `work` for each line that is not empty.
 fn read_lines(path: &str, mut work: impl FnMut(&str) -> Result<()>) -> Result<()> {
     let failed = |e: &dyn Display| Error(format!("{path}: {e}"));
-    let mut file = BufReader::new(File::open(path).map_err(|e| failed(&e))?);
+    let mut plain = BufReader::new(File::open(path).map_err(|e| failed(&e))?);
+    let compressed = plain.fill_buf().map_err(|e| failed(&e))?;
+    let mut file: BufReader<Box<dyn Read>> = if compressed.starts_with(b"\x1f\x8b") {
+        BufReader::new(Box::new(MultiGzDecoder::new(plain)))
+    } else {
+        BufReader::new(Box::new(plain))
+    };
     let mut line = String::new();
     while file.read_line(&mut line).map_err(|e| failed(&e))? > 0 {
         let text = line.trim_end_matches(['\r', '\n']);

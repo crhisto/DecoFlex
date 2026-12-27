@@ -1,11 +1,11 @@
 use std::collections::{HashMap, HashSet};
 
 use crate::cells::Cells;
+use crate::cluster::{cut, linkage};
 use crate::markers::{joint_correlation, level_markers};
-use crate::metrics::pearson;
 use crate::reference::reference_of;
 use crate::table::{appearance, without, Table};
-use crate::{error, Options, ReferenceType, Result};
+use crate::{error, Distance, LinkageMethod, Options, ReferenceType, Result};
 
 /// A group of cell types. Without children, its cell types are separated in one
 /// step.
@@ -142,6 +142,8 @@ pub struct DiscoverOptions {
     pub max_singles: usize,
     /// Do not filter the genes with the markers.
     pub all_genes: bool,
+    pub distance: Distance,
+    pub method: LinkageMethod,
 }
 
 impl Default for DiscoverOptions {
@@ -152,6 +154,8 @@ impl Default for DiscoverOptions {
             max_k: 3,
             max_singles: 1,
             all_genes: false,
+            distance: Distance::default(),
+            method: LinkageMethod::default(),
         }
     }
 }
@@ -167,7 +171,14 @@ pub fn discover(
     let all = appearance(&cells.types);
     let types = cell_types.unwrap_or(&all);
     let threads = options.markers.threads;
-    let reference = reference_of(cells, &cells.types, types, ReferenceType::BasisMvw, threads)?;
+    let reference = reference_of(
+        cells,
+        &cells.types,
+        types,
+        ReferenceType::BasisMvw,
+        None,
+        threads,
+    )?;
     if options.all_genes {
         return divide(cells, &reference, options);
     }
@@ -190,12 +201,20 @@ fn divide(cells: &Cells, reference: &Table, options: &DiscoverOptions) -> Result
     let types = &reference.cols;
     let build = |labels: &[String], groups: &[String]| {
         let threads = options.markers.threads;
-        reference_of(cells, labels, groups, ReferenceType::BasisMvw, threads)
+        reference_of(
+            cells,
+            labels,
+            groups,
+            ReferenceType::BasisMvw,
+            None,
+            threads,
+        )
     };
+    let merges = linkage(reference, options.distance, options.method)?;
     let mut smallest = 1.0;
     let mut best = None;
     for k in 2..=options.max_k.min(types.len() - 1) {
-        let groups = cluster(reference, k);
+        let groups = cut(types, &merges, k);
         if groups.iter().filter(|g| g.len() == 1).count() > options.max_singles {
             continue;
         }
@@ -235,54 +254,4 @@ fn divide(cells: &Cells, reference: &Table, options: &DiscoverOptions) -> Result
 pub(crate) fn relabel(types: &[String], group_of: &HashMap<&str, &str>) -> Vec<String> {
     let group = |t: &String| group_of.get(t.as_str()).copied().unwrap_or_default();
     types.iter().map(|t| group(t).to_string()).collect()
-}
-
-/// Joins the columns in k groups, by average linkage of the distances between
-/// their correlations with all of them.
-fn cluster(reference: &Table, k: usize) -> Vec<Vec<String>> {
-    let n = reference.cols.len();
-    let columns: Vec<_> = (0..n).map(|j| reference.column(j)).collect();
-    let correlation: Vec<Vec<f64>> = columns
-        .iter()
-        .map(|a| columns.iter().map(|b| pearson(a, b)).collect())
-        .collect();
-    let between = |a: &Vec<f64>, b: &Vec<f64>| {
-        let squares = a.iter().zip(b).map(|(x, y)| (x - y) * (x - y));
-        squares.sum::<f64>().sqrt()
-    };
-    let mut distance: Vec<Vec<f64>> = correlation
-        .iter()
-        .map(|a| correlation.iter().map(|b| between(a, b)).collect())
-        .collect();
-    let mut groups: Vec<Vec<usize>> = (0..n).map(|i| vec![i]).collect();
-    while groups.len() > k {
-        let n = groups.len();
-        let (mut x, mut y) = (0, 1);
-        for a in 0..n {
-            for b in a + 1..n {
-                if distance[a][b] < distance[x][y] {
-                    (x, y) = (a, b);
-                }
-            }
-        }
-        let (size_x, size_y) = (groups[x].len() as f64, groups[y].len() as f64);
-        for i in 0..n {
-            let sum = distance[x][i] * size_x + distance[y][i] * size_y;
-            distance[x][i] = sum / (size_x + size_y);
-            distance[i][x] = distance[x][i];
-        }
-        let joined = groups.remove(y);
-        groups[x].extend(joined);
-        groups[x].sort_unstable();
-        distance.remove(y);
-        for row in &mut distance {
-            row.remove(y);
-        }
-    }
-    groups.sort_unstable();
-    let name = |j: usize| reference.cols[j].clone();
-    groups
-        .into_iter()
-        .map(|g| g.into_iter().map(name).collect())
-        .collect()
 }

@@ -1,8 +1,9 @@
 use std::collections::HashSet;
 
 use crate::cells::{parallel, Cells};
+use crate::p_values::{sample_of_r, GeneValues};
 use crate::table::{appearance, codes, quantile, sorted, Table};
-use crate::{error, Options, Result};
+use crate::{error, Error, Options, Result, Test};
 
 /// R returns 0 for the tails of the normal distribution beyond this value, which
 /// decides the order of the genes with the smallest p-values.
@@ -35,8 +36,33 @@ impl GroupMarkers {
     }
 }
 
-/// Compares each cell type with the rest using the Wilcoxon test of Seurat with
-/// the same filters: the gene has to be in 10% of the cells of one of the sides.
+/// What to do in two special cases, with its name in R.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub enum MarkerStrategy {
+    /// `convert_inf_to_zero`: takes as zero the p-values that can not be calculated.
+    ConvertInfToZero,
+    /// `threshold_cut`: tests a sample of the cells of the groups that have 70% of
+    /// them or more. It is the same sample as in R.
+    ThresholdCut,
+}
+
+impl std::str::FromStr for MarkerStrategy {
+    type Err = Error;
+
+    fn from_str(name: &str) -> Result<Self> {
+        Ok(match name {
+            "convert_inf_to_zero" => Self::ConvertInfToZero,
+            "threshold_cut" => Self::ThresholdCut,
+            _ => return error(format!("the marker strategy {name:?} does not exist")),
+        })
+    }
+}
+
+/// Part of the cells that a group must have to be sampled, and that is left of it.
+const BIG_GROUP: f64 = 0.7;
+
+/// Compares each cell type with the rest using the tests of Seurat with the same
+/// filters: the gene has to be in 10% of the cells of one of the sides.
 /// The values are used as they are, without normalization. Without `cell_types`,
 /// it uses all of them.
 pub fn find_markers(
@@ -62,18 +88,24 @@ fn markers_of(
     }
     let total: f64 = size.iter().sum();
     let n_genes = cells.genes.len() as f64;
+    let sampled = sample_big_group(&group, &size, total, options);
 
     let parts = parallel(cells.genes.len(), options.threads, |range| {
         let mut found = vec![Vec::new(); n_groups];
         let (mut sums, mut present) = (vec![0.0; n_groups], vec![0.0; n_groups]);
         let mut values: Vec<(f64, usize)> = Vec::new();
+        let mut fewer = Vec::new(); // without the cells left out of the big group
         for gene in range {
             sums.fill(0.0);
             present.fill(0.0);
             values.clear();
+            fewer.clear();
             for &(cell, value) in cells.gene(gene) {
                 if let Some(g) = group[cell as usize] {
                     values.push((value, g));
+                    if sampled.as_ref().is_some_and(|s| !s.left_out[cell as usize]) {
+                        fewer.push((value, g));
+                    }
                     sums[g] += value;
                     if value > 0.0 {
                         present[g] += 1.0;
@@ -98,8 +130,33 @@ fn markers_of(
                 {
                     continue;
                 }
-                let ranks = ranks.get_or_insert_with(|| Ranking::new(&mut values, n_groups, total));
-                let p_value = ranks.p_value(g, size[g], rest);
+                let own = sampled.as_ref().filter(|s| s.group == g);
+                let used = if own.is_some() {
+                    &mut fewer
+                } else {
+                    &mut values
+                };
+                let inside = own.map_or(size[g], |s| s.size);
+                let p_value = match options.test {
+                    Test::Wilcoxon if own.is_some() => {
+                        Some(Ranking::new(used, n_groups, inside + rest).p_value(g, inside, rest))
+                    }
+                    Test::Wilcoxon => {
+                        let ranks =
+                            ranks.get_or_insert_with(|| Ranking::new(used, n_groups, total));
+                        Some(ranks.p_value(g, inside, rest))
+                    }
+                    test => GeneValues::new(used, g, inside, rest).p_value(test),
+                };
+                let Some(mut p_value) = p_value else {
+                    continue;
+                };
+                if p_value.is_nan() {
+                    if options.marker_strategy != Some(MarkerStrategy::ConvertInfToZero) {
+                        continue;
+                    }
+                    p_value = 0.0;
+                }
                 let p_value_adj = (p_value * n_genes).min(1.0);
                 if p_value_adj < options.p_value_adj {
                     found[g].push(Marker {
@@ -141,6 +198,38 @@ fn markers_of(
         });
     }
     out
+}
+
+/// A group with most of the cells, of which some are left out.
+struct Sampled {
+    group: usize,
+    size: f64,
+    left_out: Vec<bool>,
+}
+
+fn sample_big_group(
+    group: &[Option<usize>],
+    size: &[f64],
+    total: f64,
+    options: &Options,
+) -> Option<Sampled> {
+    if options.marker_strategy != Some(MarkerStrategy::ThresholdCut) {
+        return None;
+    }
+    let limit = (total * BIG_GROUP).floor();
+    let big = size
+        .iter()
+        .position(|&n| n / total >= BIG_GROUP && n > limit)?;
+    let mut left_out: Vec<_> = group.iter().map(|g| *g == Some(big)).collect();
+    let cells: Vec<_> = (0..group.len()).filter(|&i| left_out[i]).collect();
+    for i in sample_of_r(cells.len(), limit as usize) {
+        left_out[cells[i]] = false;
+    }
+    Some(Sampled {
+        group: big,
+        size: limit,
+        left_out,
+    })
 }
 
 fn round3(value: f64) -> f64 {
@@ -201,7 +290,7 @@ impl Ranking {
 }
 
 /// Probability of a normal value over z.
-fn tail(z: f64) -> f64 {
+pub(crate) fn tail(z: f64) -> f64 {
     if z >= R_TAIL_LIMIT {
         return 0.0;
     }

@@ -73,8 +73,8 @@
 #'  threshold. Default is 2.0.
 #' @param param.p_val_adj A numeric value indicating the adjusted p-value
 #'  threshold. Default is 0.05.
-#' @param marker_strategy What to do with the p-values that Seurat can not
-#'  calculate: 'keep_default_values' (default, the same as NULL) skips those
+#' @param marker_strategy What to do with the p-values that can not be
+#'  calculated: 'keep_default_values' (default, the same as NULL) skips those
 #'  genes, 'convert_inf_to_zero' takes the missing p-values as zero, and
 #'  'threshold_cut' uses a sample of the cells if the group is very big.
 #' @param verbose A boolean. If TRUE, the function will print additional details
@@ -180,8 +180,8 @@ checkHT <- function(n, d) {
 #'  threshold. Default is 2.0.
 #' @param param.p_val_adj A numeric value indicating the adjusted p-value
 #'  threshold. Default is 0.05.
-#' @param marker_strategy What to do with the p-values that Seurat can not
-#'  calculate: 'keep_default_values' (default, the same as NULL) skips those
+#' @param marker_strategy What to do with the p-values that can not be
+#'  calculated: 'keep_default_values' (default, the same as NULL) skips those
 #'  genes, 'convert_inf_to_zero' takes the missing p-values as zero, and
 #'  'threshold_cut' uses a sample of the cells if the group is very big.
 #' @param verbose A boolean. If TRUE, the function will print additional details
@@ -272,8 +272,8 @@ run_deconvolution_simulation_generic <- function(
 #'  log fold change, defaults to 2.0.
 #' @param param.p_val_adj A numeric value specifying the threshold for adjusted
 #'  p-values, defaults to 0.05.
-#' @param marker_strategy What to do with the p-values that Seurat can not
-#'  calculate: 'keep_default_values' (default, the same as NULL) skips those
+#' @param marker_strategy What to do with the p-values that can not be
+#'  calculated: 'keep_default_values' (default, the same as NULL) skips those
 #'  genes, 'convert_inf_to_zero' takes the missing p-values as zero, and
 #'  'threshold_cut' uses a sample of the cells if the group is very big.
 #' @param verbose A logical parameter indicating whether to print detailed
@@ -399,11 +399,11 @@ run_deconvolution_simulation_generic_recursive <- function(
 #'  threshold for marker calculation. Default is 2.0.
 #' @param param.p_val_adj A numeric value representing the adjusted p-value
 #'  threshold for marker calculation. Default is 0.05.
-#' @param test.use.value The test of Seurat::FindMarkers to use: 'wilcox'
+#' @param test.use.value The test for the markers: 'wilcox'
 #'  (default), 'bimod', 't', 'negbinom', 'poisson', 'LR' or 'MAST'. 'roc'
 #'  and 'DESeq2' are not supported.
-#' @param marker_strategy What to do with the p-values that Seurat can not
-#'  calculate: 'keep_default_values' (default, the same as NULL) skips those
+#' @param marker_strategy What to do with the p-values that can not be
+#'  calculated: 'keep_default_values' (default, the same as NULL) skips those
 #'  genes, 'convert_inf_to_zero' takes the missing p-values as zero, and
 #'  'threshold_cut' uses a sample of the cells if the group is very big.
 #' @param ordering_strategy The order of the markers of each group:
@@ -699,7 +699,7 @@ run_deconvolution_tree_guided_recursive <- function(
   if(add_other_branches){
     h <- as.matrix(result_deco_top_cluster$h)[top_clusters_list, ,
                                               drop = FALSE]
-    h[, colSums(h) == 0] <- 1
+    h[, which(colSums(h) == 0)] <- 1
     result_deco_top_cluster$h <- as.data.frame(
       sweep(h, MARGIN = 2, colSums(h), `/`))
   }
@@ -992,11 +992,11 @@ run_deconvolution_tree_guided_recursive <- function(
 #'  threshold for marker calculation. Default is 2.0.
 #' @param param.p_val_adj A numeric value representing the adjusted p-value
 #'  threshold for marker calculation. Default is 0.05.
-#' @param test.use.value The test of Seurat::FindMarkers to use: 'wilcox'
+#' @param test.use.value The test for the markers: 'wilcox'
 #'  (default), 'bimod', 't', 'negbinom', 'poisson', 'LR' or 'MAST'. 'roc'
 #'  and 'DESeq2' are not supported.
-#' @param marker_strategy What to do with the p-values that Seurat can not
-#'  calculate: 'keep_default_values' (default, the same as NULL) skips those
+#' @param marker_strategy What to do with the p-values that can not be
+#'  calculated: 'keep_default_values' (default, the same as NULL) skips those
 #'  genes, 'convert_inf_to_zero' takes the missing p-values as zero, and
 #'  'threshold_cut' uses a sample of the cells if the group is very big.
 #' @param ordering_strategy The order of the markers of each group:
@@ -1229,11 +1229,11 @@ add_grouping_single_cell <- function(single_cell_data_exp,
 #'  threshold for marker genes. Default is 2.0.
 #' @param param.p_val_adj A numeric value representing the adjusted p-value
 #'  threshold for marker genes. Default is 0.05.
-#' @param test.use.value The test of Seurat::FindMarkers to use: 'wilcox'
+#' @param test.use.value The test for the markers: 'wilcox'
 #'  (default), 'bimod', 't', 'negbinom', 'poisson', 'LR' or 'MAST'. 'roc'
 #'  and 'DESeq2' are not supported.
-#' @param marker_strategy What to do with the p-values that Seurat can not
-#'  calculate: 'keep_default_values' (default, the same as NULL) skips those
+#' @param marker_strategy What to do with the p-values that can not be
+#'  calculated: 'keep_default_values' (default, the same as NULL) skips those
 #'  genes, 'convert_inf_to_zero' takes the missing p-values as zero, and
 #'  'threshold_cut' uses a sample of the cells if the group is very big.
 #' @param minimum_markers Number of markers of each group that are always
@@ -1530,8 +1530,8 @@ run_deconvolution_tree_guided <- function(bulk_data, single_cell_data_exp,
 #'  threshold for marker genes. Default is 2.0.
 #' @param param.p_val_adj A numeric value representing the adjusted p-value
 #'  threshold for marker genes. Default is 0.05.
-#' @param marker_strategy What to do with the p-values that Seurat can not
-#'  calculate: 'keep_default_values' (default, the same as NULL) skips those
+#' @param marker_strategy What to do with the p-values that can not be
+#'  calculated: 'keep_default_values' (default, the same as NULL) skips those
 #'  genes, 'convert_inf_to_zero' takes the missing p-values as zero, and
 #'  'threshold_cut' uses a sample of the cells if the group is very big.
 #' @param minimum_markers Not used, since the minimum correlation strategy
@@ -1546,7 +1546,7 @@ run_deconvolution_tree_guided <- function(bulk_data, single_cell_data_exp,
 #'  each gene by its maximal variance between cell types before building the
 #'  profiles, as SCDC does, and 'basis' does not. Only the second one keeps
 #'  the scale of the genes of the bulk data.
-#' @param test.use.value The test of Seurat::FindMarkers to use: 'wilcox'
+#' @param test.use.value The test for the markers: 'wilcox'
 #'  (default), 'bimod', 't', 'negbinom', 'poisson', 'LR' or 'MAST'. 'roc'
 #'  and 'DESeq2' are not supported.
 #' @param verbose A logical value indicating whether to print detailed output
@@ -1855,13 +1855,13 @@ aggregate_true_top_clustering_prop <- function(single_cell_data_exp,
 #'  uniqueness. Default is TRUE.
 #' @param p_value_attribute String indicating the attribute name of the p-value
 #'  in the single cell data. Default is 'p_val_adj'.
-#' @param param.logfc.threshold Minimum log2 fold change of a marker. Seurat
-#'  takes the values of single_cell_data_exp as they are, without
+#' @param param.logfc.threshold Minimum log2 fold change of a marker. The
+#'  values of single_cell_data_exp are used as they are, without
 #'  normalization (except for test.use.value = 'MAST'), so the adequate
 #'  threshold depends on their scale. Default is 2.0.
 #' @param param.p_val_adj Adjusted p-value threshold. This threshold is used to
 #'  control the false discovery rate. Default is 0.05.
-#' @param test.use.value The test of Seurat::FindMarkers to use: 'wilcox'
+#' @param test.use.value The test for the markers: 'wilcox'
 #'  (default), 'bimod', 't', 'negbinom', 'poisson', 'LR' or 'MAST'. 'roc'
 #'  and 'DESeq2' are not supported.
 #' @param ordering_strategy The order of the markers of each group:
@@ -1869,8 +1869,8 @@ aggregate_true_top_clustering_prop <- function(single_cell_data_exp,
 #'  Any other value orders by fold change and then by p-value.
 #' @param filter_markers A vector of genes that must not be used as markers.
 #'  Default is NULL.
-#' @param marker_strategy What to do with the p-values that Seurat can not
-#'  calculate: 'keep_default_values' (default, the same as NULL) skips those
+#' @param marker_strategy What to do with the p-values that can not be
+#'  calculated: 'keep_default_values' (default, the same as NULL) skips those
 #'  genes, 'convert_inf_to_zero' takes the missing p-values as zero, and
 #'  'threshold_cut' uses a sample of the cells if the group is very big.
 #' @param minimum_markers Number of markers of each group that are always
@@ -1945,19 +1945,12 @@ calculate_markers <- function(single_cell_data_exp,
     message('min_delta_cor_threshold: ', min_delta_cor_threshold)
   }
 
-  # 1. Create seurat object
-  seurat.reference <- Seurat::CreateSeuratObject(
-    counts = single_cell_data_exp@assayData$exprs,
-    project = "deconvolution_bulk_data",
-    assay = "RNA")
-  Seurat::Idents(seurat.reference) <- single_cell_data_exp[[group_clusters_var]]
-
-  # We need to assing the assay and after normalize the data in order to use
-  # MAST.
+  # 1. Get the values and the group of each cell. MAST needs normalized data.
+  expression <- methods::as(Biobase::exprs(single_cell_data_exp),
+                            'CsparseMatrix')
+  cell_groups <- as.character(single_cell_data_exp[[group_clusters_var]])
   if(test.use.value == 'MAST'){
-    Seurat::DefaultAssay(seurat.reference) = "RNA"
-    seurat.reference <- Seurat::NormalizeData(object = seurat.reference,
-                                      normalization.method = 'LogNormalize')
+    expression <- Seurat::NormalizeData(expression, verbose = verbose)
   }
 
   # 2. For each group (top clusters or subcluster) I need to check the markers
@@ -1972,21 +1965,16 @@ calculate_markers <- function(single_cell_data_exp,
 
     # To check the marker selection details.
     if(verbose){
-      message('Finding markers (FindMarkers) for: group = ',
+      message('Finding markers for: group = ',
               group,', rest_groups = ',
               paste(shQuote(rest_groups), collapse=", "))
     }
 
-    # 2.2 Now we can find the markers with the limited parameters. If the
-    # FindMarkers function can't recover markers for a specific group, there
-    # is a warning and the result is empty.
-    # When the single cell data is big, let's say 150.000 cells, and then
-    # the number of groups is two or three, the p-values can be NA if
-    # max.cells.per.ident = Inf, therefore it is a good idea to limit this
-    # to 1 third of the total of cells, or a high values as 50.000 in this
-    # case. By default the value is infinite
+    # 2.2 Now we can find the markers with the limited parameters. If they
+    # can't be calculated for a specific group, there is a warning and the
+    # result is empty.
     markers.info <- FindMarkers.proxy(
-      seurat.reference = seurat.reference,
+      expression = expression, cell_groups = cell_groups,
       group = group, rest_groups = rest_groups,
       test.use.value = test.use.value,
       param.logfc.threshold = param.logfc.threshold,
@@ -2015,14 +2003,7 @@ calculate_markers <- function(single_cell_data_exp,
       next
     }
 
-    # Depend of the Seurat version we will find avg_logFC or avg_log2FC. I
-    # wrote all cases to make the code more readable.
-    foldchange_var <- 'avg_logFC'
-    if(foldchange_var %in% colnames(markers.info)){
-      foldchange_var <- 'avg_logFC'
-    }else{
-      foldchange_var <- 'avg_log2FC'
-    }
+    foldchange_var <- 'avg_log2FC'
 
     # I need to order first the p-values from least to greatest and then the
     # foldchange from biggest to smallest. I will use the variable
@@ -2243,23 +2224,22 @@ calculate_markers <- function(single_cell_data_exp,
 
 #' Calculate Marker Genes Proxy
 #'
-#' The `FindMarkers.proxy` function is a flexible interface for identifying
-#' marker genes using various methods.It's designed to be readily extensible,
-#' facilitating the integration of novel marker calculation techniques in the
-#' future. The function calculates the markers for a specific group relative to
-#' all other cells (rest_groups) in a given Seurat object (seurat.reference).
+#' The `FindMarkers.proxy` function finds the genes with a higher expression in
+#' a group of cells than in the rest_groups.
 #'
-#' @param seurat.reference A Seurat object used as the reference for marker gene
-#'  calculation. This object contains the single-cell RNA-seq data.
+#' @param expression A sparse matrix with the values of the single cells: genes
+#'  in rows and cells in columns.
+#' @param cell_groups A vector with the group of each cell. The cells of other
+#'  groups, or without one, are not compared.
 #' @param group A string specifying the cell group (based on clustering) for
 #'  which to calculate marker genes.
 #' @param rest_groups A list or vector specifying the remaining cell groups to
 #'  be considered as background in the marker genes calculation.
-#' @param test.use.value The test of Seurat::FindMarkers to use: 'wilcox'
-#'  (default), 'bimod', 't', 'negbinom', 'poisson', 'LR' or 'MAST'. 'roc'
-#'  and 'DESeq2' are not supported.
-#' @param marker_strategy What to do with the p-values that Seurat can not
-#'  calculate: 'keep_default_values' (default, the same as NULL) skips those
+#' @param test.use.value The test to use: 'wilcox' (default), 'bimod', 't',
+#'  'negbinom', 'poisson', 'LR' or 'MAST'. 'roc' and 'DESeq2' are not
+#'  supported.
+#' @param marker_strategy What to do with the p-values that can not be
+#'  calculated: 'keep_default_values' (default, the same as NULL) skips those
 #'  genes, 'convert_inf_to_zero' takes the missing p-values as zero, and
 #'  'threshold_cut' uses a sample of the cells if the group is very big.
 #' @param max.size.percentage Maximum acceptable size (as a proportion) for a
@@ -2270,20 +2250,17 @@ calculate_markers <- function(single_cell_data_exp,
 #' @param verbose Logical value indicating whether to display detailed progress
 #'  messages during function execution. Default is FALSE.
 #'
-#' @return A list of marker genes for the specified cell group.
+#' @return A data frame with a row for each gene that has the minimum fold
+#'  change and is in 10% of the cells of one of the sides, ordered by p-value.
 #'
 #' @import Seurat
 #'
 #' @details
-#' This function serves as a proxy to different methods for marker gene
-#' calculation. It currently supports several statistical tests and provides a
-#' convenient point of extension for the inclusion of additional marker
-#' calculation methods. Note that the support for different tests can be
-#' influenced by the characteristics of the single-cell experiments, and it's
-#' important to choose a method that's appropriate for your data.
+#' The p-values of 'wilcox' are calculated by presto, and the other ones by
+#' Seurat. The rest is calculated here because Seurat 4 and 5 use different fold
+#' changes and limits, and both change the names of the genes with '_'.
 #'
-#' @export
-FindMarkers.proxy <- function(seurat.reference, group, rest_groups,
+FindMarkers.proxy <- function(expression, cell_groups, group, rest_groups,
                               test.use.value = 'wilcox',
                               marker_strategy = 'keep_default_values',
                               max.size.percentage = 0.70,
@@ -2299,67 +2276,95 @@ FindMarkers.proxy <- function(seurat.reference, group, rest_groups,
     marker_strategy <- 'keep_default_values'
   }
 
-  max.cells.per.ident <- Inf
-
-  # 1. zero_approach = I cut the number of cells for the sampling
-  # 2. convert_inf_to_zero  = I will convert all inf values to zero.
-  if(marker_strategy == 'threshold_cut'){
-    if(verbose){
-      message('Using threshold_cut strategy to set a lower value of ',
-              'max.cells.per.ident different to Inf or NA (Default).')
-    }
-    total_summary <- summary(seurat.reference@active.ident)
-    total_sum <- sum(total_summary)
-    percentages <- summary(seurat.reference@active.ident)/
-      sum(summary(seurat.reference@active.ident))
-
-    group.size <- total_summary[group]
-    group.percentage <- group.size/total_sum
-
-    # If the main group is more that 70% or the parameter, I calculate the
-    # size of the sampling, if not, it will be infinite
-    if(group.percentage >= max.size.percentage){
-      max.cells.per.ident <- total_sum * max.size.percentage
-    }else{
-      max.cells.per.ident <- Inf
-    }
-  }
-
   if(verbose){
-    message('Seurat::FindMarkers -> ',
-            'ident.1 = group: ', group,
-            ' ident.2 = rest_groups: ', paste(shQuote(rest_groups), collapse=", "))
+    message('Test ', test.use.value, ' -> ', 'group: ', group,
+            ' rest_groups: ', paste(shQuote(rest_groups), collapse=", "))
   }
 
-  # Calling Seurat function. It fails, for example, if the group has less than
-  # three cells.
-  markers.info.all <- tryCatch(
-    Seurat::FindMarkers(seurat.reference,
-                        ident.1 = group, ident.2 = rest_groups,
-                        test.use = test.use.value,
-                        max.cells.per.ident = max.cells.per.ident,
-                        only.pos=TRUE,
-                        logfc.threshold = param.logfc.threshold,
-                        verbose = verbose),
-    error = function(e){
-      warning('The FindMarkers function is failing in the group: ',
-              group, '. The error is: ', conditionMessage(e), call. = FALSE)
-      data.frame()
-    }
-  )
+  in_group <- which(cell_groups %in% group)
+  in_rest <- which(cell_groups %in% rest_groups)
+  if(min(length(in_group), length(in_rest)) < 3){
+    warning('The markers can not be calculated for the group: ', group,
+            '. It has ', length(in_group), ' cells and the rest ',
+            length(in_rest), ', and the minimum is 3.', call. = FALSE)
+    return(data.frame())
+  }
 
-  if(marker_strategy == 'convert_inf_to_zero'){
+  # 1. Fold change and percentage of cells of each gene. The values of MAST are
+  # logarithms.
+  log_mean <- function(x){
+    if(test.use.value == 'MAST'){
+      x <- expm1(x)
+    }
+    log2(Matrix::rowMeans(x) + 1)
+  }
+  percentage <- function(x) round(Matrix::rowSums(x > 0)/ncol(x), 3)
+  markers.info.all <- data.frame(
+    avg_log2FC = log_mean(expression[, in_group]) -
+      log_mean(expression[, in_rest]),
+    pct.1 = percentage(expression[, in_group]),
+    pct.2 = percentage(expression[, in_rest]),
+    row.names = rownames(expression))
+  markers.info.all <- subset(
+    markers.info.all,
+    pmax(markers.info.all$pct.1, markers.info.all$pct.2) >= 0.1 &
+      markers.info.all$avg_log2FC > 0 &
+      markers.info.all$avg_log2FC >= param.logfc.threshold)
+  if(nrow(markers.info.all) == 0){
+    return(data.frame())
+  }
+
+  # 2. If the main group is more that 70% or the parameter, I use a sample of
+  # the cells.
+  if(marker_strategy == 'threshold_cut' &&
+     length(in_group)/length(cell_groups) >= max.size.percentage){
     if(verbose){
-      message('Executing convert_inf_to_zero strategy')
+      message('Using threshold_cut strategy to take a sample of the cells.')
     }
-    markers.info.all$p_val[is.na(markers.info.all$p_val)] = 0
-    markers.info.all$p_val_adj[is.na(markers.info.all$p_val_adj)] = 0
-  }else if(marker_strategy == 'keep_default_values'){
-    # nothing to do, therefore if the p-value and p-adj-value are NA, the
-    # library will skip the markers.
+    max.cells <- floor(length(cell_groups) * max.size.percentage)
+    set.seed(1)
+    if(length(in_group) > max.cells){
+      in_group <- sample(in_group, max.cells)
+    }
+    if(length(in_rest) > max.cells){
+      in_rest <- sample(in_rest, max.cells)
+    }
   }
 
-  return(markers.info.all)
+  # 3. Test. The ones of Seurat can fail or skip some genes.
+  genes <- rownames(markers.info.all)
+  if(test.use.value == 'wilcox'){
+    test <- presto::wilcoxauc(
+      expression[genes, c(in_group, in_rest), drop = FALSE],
+      rep(c('group', 'rest'), c(length(in_group), length(in_rest))))
+    p_values <- test$pval[test$group == 'group']
+  }else{
+    test <- tryCatch(
+      Seurat::FindMarkers(expression[genes, , drop = FALSE],
+                          cells.1 = colnames(expression)[in_group],
+                          cells.2 = colnames(expression)[in_rest],
+                          test.use = test.use.value,
+                          fc.results = markers.info.all,
+                          logfc.threshold = 0, min.pct = 0,
+                          verbose = verbose),
+      error = function(e){
+        warning('The FindMarkers function is failing in the group: ',
+                group, '. The error is: ', conditionMessage(e), call. = FALSE)
+        data.frame(p_val = numeric())
+      }
+    )
+    markers.info.all <- markers.info.all[genes %in% rownames(test), ]
+    p_values <- test[rownames(markers.info.all), 'p_val']
+  }
+  markers.info.all <- cbind(p_val = p_values, markers.info.all)
+  markers.info.all$p_val_adj <- pmin(p_values * nrow(expression), 1)
+
+  # 4. If the p-value is NA the gene is not a marker, unless it is taken as zero.
+  if(marker_strategy == 'convert_inf_to_zero'){
+    markers.info.all[is.na(p_values), c('p_val', 'p_val_adj')] <- 0
+  }
+
+  return(markers.info.all[order(markers.info.all$p_val), ])
 }
 
 #' Calculate Minimum Correlation with Incremental Markers

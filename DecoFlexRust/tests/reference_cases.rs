@@ -2,8 +2,11 @@
 //! `reference_cases/generate.R`.
 
 use std::collections::HashMap;
+use std::fs::File;
+use std::io::Write;
 
 use decoflex::*;
+use flate2::{write::GzEncoder, Compression};
 
 const FOLDER: &str = concat!(env!("CARGO_MANIFEST_DIR"), "/../reference_cases/");
 const TREE: &str = "((A1,A2,A3),(B1,B2),C1)";
@@ -89,6 +92,8 @@ fn test_options(text: &str) -> (Options, String) {
             "minimum_markers" => o.minimum_markers = number as usize,
             "min_delta_cor_threshold" => o.min_delta_cor_threshold = number,
             "ordering_strategy" => o.fold_change_first = value == "foldchange_pvalue",
+            "test.use.value" => o.test = value.parse().unwrap(),
+            "marker_strategy" => o.marker_strategy = Some(value.parse().unwrap()),
             "filter_markers" => o.filter_markers = value.split(',').map(String::from).collect(),
             _ => panic!("unknown option {name}"),
         }
@@ -180,25 +185,103 @@ fn reference() {
 }
 
 #[test]
-fn wilcoxon() {
-    let options = Options {
-        logfc_threshold: 0.25,
+fn reference_with_sizes() {
+    let records = records();
+    let own = || records.iter().map(|r| &r.1).filter(|r| r[1] == "own_sizes");
+    let sizes = own().find(|r| r[0] == "size").unwrap();
+    let mut sizes: HashMap<_, _> = types().into_iter().zip(numbers(&sizes[2])).collect();
+    let wanted = own().filter(|r| r[0] == "basis").map(|r| numbers(&r[4]));
+    let build = |sizes: &HashMap<String, f64>| {
+        let kind = ReferenceType::BasisMvw;
+        build_reference_with_sizes(&cells("sample"), Some(&types()), kind, sizes)
+    };
+    let found = build(&sizes).unwrap();
+    let wanted: Vec<_> = wanted.flatten().collect();
+    close("own sizes", found.values.data(), &wanted, 0.0, 1e-9);
+    sizes.remove("A1");
+    assert!(build(&sizes).unwrap_err().to_string().contains("A1"));
+}
+
+#[test]
+fn marker_tests() {
+    let records = records();
+    for test in ["wilcox", "bimod", "t", "negbinom", "poisson", "LR"] {
+        let options = Options {
+            logfc_threshold: 0.25,
+            p_value_adj: 2.0,
+            test: test.parse().unwrap(),
+            ..Default::default()
+        };
+        let found = find_markers(&cells("one_sample"), Some(&types()), &options);
+        for one in ["A1", "C1"] {
+            let group = found.iter().find(|g| g.group == one).unwrap();
+            let own = |r: &&Vec<String>| r[0] == "test" && r[1] == test && r[2] == one;
+            let mut n = 0;
+            for r in records.iter().map(|r| &r.1).filter(own) {
+                let m = group.markers.iter().find(|m| m.gene == r[3]).unwrap();
+                let got = [m.p_value, m.log2_fold_change, m.p_value_adj];
+                close(&r[1..4].join(" "), &got, &numbers(&r[4]), 0.0, 1e-8);
+                n += 1;
+            }
+            assert!(n > 0 && group.markers.len() == n);
+        }
+    }
+    assert!("roc".parse::<Test>().is_err());
+    assert!("none".parse::<MarkerStrategy>().is_err());
+}
+
+#[test]
+fn genes_without_p_value() {
+    // Bimod does not have it if all the values that are not zero are the same.
+    let entries = [1.0, 1.0, 1.0, 1.0].iter().enumerate();
+    let entries = entries.map(|(cell, &value)| (0, cell as u32, value));
+    let types = names("A A A A B B B B");
+    let cells = Cells::from_entries(names("g1"), types, None, entries.collect()).unwrap();
+    let mut options = Options {
+        logfc_threshold: 0.5,
         p_value_adj: 2.0,
+        test: Test::Bimod,
         ..Default::default()
     };
-    let found = find_markers(&cells("one_sample"), Some(&types()), &options);
+    assert!(find_markers(&cells, None, &options)[0].markers.is_empty());
+    options.marker_strategy = Some(MarkerStrategy::ConvertInfToZero);
+    assert_eq!(
+        find_markers(&cells, None, &options)[0].markers[0].p_value,
+        0.0
+    );
+}
+
+#[test]
+fn conditions() {
     let records = records();
-    for one in ["A1", "C1"] {
-        let group = found.iter().find(|g| g.group == one).unwrap();
-        let mut n = 0;
-        for (_, r) in records.iter().filter(|r| r.1[0] == "test" && r.1[1] == one) {
-            let m = group.markers.iter().find(|m| m.gene == r[2]).unwrap();
-            let got = [m.p_value, m.log2_fold_change, m.p_value_adj];
-            close(&r[2], &got, &numbers(&r[3]), 0.0, 1e-9);
-            n += 1;
-        }
-        assert_eq!(group.markers.len(), n);
+    let of = |name| records.iter().map(|r| &r.1).filter(move |r| r[0] == name);
+    let types: Vec<_> = of("mix").map(|r| r[1].clone()).collect();
+    let mut truth = Table::new(types, names("1 2 3 4 5"));
+    for (i, r) in of("mix").enumerate() {
+        truth.values.row_mut(i).copy_from_slice(&numbers(&r[2]));
     }
+    let changes = compare_conditions(&truth, &names("1 2"), &names("3 4 5")).unwrap();
+    for r in of("condition") {
+        let change = changes.iter().find(|c| c.cell_type == r[1]).unwrap();
+        close(&r[1], &[change.p_value], &numbers(&r[2]), 0.0, 1e-9);
+    }
+}
+
+#[test]
+fn compressed_files() {
+    let folder = std::env::temp_dir().join(format!("decoflex-{}", std::process::id()));
+    std::fs::create_dir_all(&folder).unwrap();
+    let compress = |name: &str| {
+        let to = folder.join(name).to_str().unwrap().to_string();
+        let mut out = GzEncoder::new(File::create(&to).unwrap(), Compression::default());
+        out.write_all(&std::fs::read(path(name)).unwrap()).unwrap();
+        out.finish().unwrap();
+        to
+    };
+    let [counts, genes, annotation] = ["counts.mtx", "genes.txt", "cells.tsv"].map(compress);
+    let found = Cells::read(&counts, &genes, &annotation, "type", Some("sample"));
+    std::fs::remove_dir_all(&folder).unwrap();
+    assert_eq!(found.unwrap(), cells("sample"));
 }
 
 #[test]

@@ -79,8 +79,8 @@ create_basis_multiple <- function(x, ct.sub = NULL, ct.varname, sample,
   ct_sample.id <- paste(ct.id,sample.id, sep = '%')
 
   mean.mat <- sapply(unique(ct_sample.id), function(id){
-    y = as.matrix(countmat[, ct_sample.id %in% id])
-    apply(y,1,sum, na.rm = TRUE)/sum(y)
+    y = countmat[, ct_sample.id %in% id, drop = FALSE]
+    Matrix::rowSums(y, na.rm = TRUE)/sum(y)
   })
   mean.id <- do.call('rbind',strsplit(unique(ct_sample.id), split = '%'))
 
@@ -91,14 +91,14 @@ create_basis_multiple <- function(x, ct.sub = NULL, ct.varname, sample,
       message("Warning: the cell type [", id,"] is only available",
               " in at most 1 subject!")
     } else {
-      res = apply(y, 1, stats::var, na.rm = TRUE)
+      res = MatrixGenerics::rowVars(y, na.rm = TRUE)
     }
     return(res)
   })
 
   sum.mat2 <- sapply(unique(sample.id), function(sid) {
     sapply(unique(ct.id), function(id) {
-      y = as.matrix(countmat[, ct.id %in% id & sample.id %in% sid])
+      y = countmat[, ct.id %in% id & sample.id %in% sid, drop = FALSE]
       if (ncol(y)>0){
         out = sum(y)/ncol(y)
       } else {
@@ -129,12 +129,12 @@ create_basis_multiple <- function(x, ct.sub = NULL, ct.varname, sample,
     z <- sum.mat[mean.id[,1]]
     mean.mat.z <- t(t(mean.mat)*z)
     y = as.matrix(mean.mat.z[,mean.id[,1] %in% id])
-    apply(y,1,mean, na.rm = TRUE)
+    rowMeans(y, na.rm = TRUE)
   })
 
   # weighted basis matrix
   my.max <- function(x, ...) {
-    y <- apply(x, 1, max, na.rm = TRUE)
+    y <- MatrixGenerics::rowMaxs(x, na.rm = TRUE)
     if (stats::median(y, na.rm = T) == 0){
       outx = y
     }else{
@@ -148,7 +148,7 @@ create_basis_multiple <- function(x, ct.sub = NULL, ct.varname, sample,
       y = countmat[, ct.id %in% id & sample.id %in% sid,
                    drop = FALSE]
       if (ncol(y)>0){
-        out = apply(y, 1, stats::var, na.rm = T)
+        out = MatrixGenerics::rowVars(y, na.rm = TRUE)
       } else {
         out = rep(0, nrow(y))
       }
@@ -175,16 +175,17 @@ create_basis_multiple <- function(x, ct.sub = NULL, ct.varname, sample,
 
   mean.mat.mvw <- sapply(unique(ct_sample.id), function(id){
     sid = unlist(strsplit(id,'%'))[2]
-    y = as.matrix(countmat[, ct_sample.id %in% id])
-    yy = sweep(y, 1, sqrt(var.adj.q[,sid]), '/')
-    apply(yy,1,sum, na.rm = TRUE)/sum(yy)
+    y = countmat[, ct_sample.id %in% id, drop = FALSE]
+    yy = Matrix::rowSums(y, na.rm = TRUE)/sqrt(var.adj.q[,sid])
+    yy[is.nan(yy)] <- 0
+    yy/sum(yy)
   })
 
   basis.mvw <- sapply(unique(mean.id[,1]), function(id){
     z <- sum.mat[mean.id[,1]]
     mean.mat.z <- t(t(mean.mat.mvw)*z)
     y = as.matrix(mean.mat.z[,mean.id[,1] %in% id])
-    apply(y,1,mean, na.rm = TRUE)
+    rowMeans(y, na.rm = TRUE)
   })
 
   # reorder columns
@@ -263,16 +264,15 @@ create_basis_one <- function(x , ct.sub = NULL, ct.varname, sample,
   ct_sample.id <- paste(ct.id,sample.id, sep = '%')
 
   mean.mat <- sapply(unique(ct_sample.id), function(id){
-    y = as.matrix(countmat[, ct_sample.id %in% id])
-    apply(y,1,sum, na.rm = TRUE)/sum(y)
+    y = countmat[, ct_sample.id %in% id, drop = FALSE]
+    Matrix::rowSums(y, na.rm = TRUE)/sum(y)
   })
   mean.id <- do.call('rbind',strsplit(unique(ct_sample.id), split = '%'))
 
   # By subj, then take avg
   sum.mat2 <- sapply(unique(sample.id), function(sid) {
     sapply(unique(ct.id), function(id) {
-      y = as.matrix(countmat[, ct.id %in% id & sample.id %in%
-                               sid])
+      y = countmat[, ct.id %in% id & sample.id %in% sid, drop = FALSE]
       if (ncol(y)>0){
         out = sum(y)/ncol(y)
       } else {
@@ -300,12 +300,12 @@ create_basis_one <- function(x , ct.sub = NULL, ct.varname, sample,
     z <- sum.mat[mean.id[,1]]
     mean.mat.z <- t(t(mean.mat)*z)
     y = as.matrix(mean.mat.z[,mean.id[,1] %in% id])
-    apply(y,1, mean, na.rm = TRUE)
+    rowMeans(y, na.rm = TRUE)
   })
 
   # weighted basis matrix
   my.max <- function(x, ...) {
-    y <- apply(x, 1, max, na.rm = TRUE)
+    y <- MatrixGenerics::rowMaxs(x, na.rm = TRUE)
     if (stats::median(y, na.rm = T) == 0){
       outx = y
     }else{
@@ -319,7 +319,7 @@ create_basis_one <- function(x , ct.sub = NULL, ct.varname, sample,
       y = countmat[, ct.id %in% id & sample.id %in% sid,
                    drop = FALSE]
       if (ncol(y)>0){
-        out = apply(y, 1, stats::var, na.rm = T)
+        out = MatrixGenerics::rowVars(y, na.rm = TRUE)
       } else {
         out = rep(0, nrow(y))
       }
@@ -345,16 +345,17 @@ create_basis_one <- function(x , ct.sub = NULL, ct.varname, sample,
   }
 
   mean.mat.mvw <- sapply(unique(ct_sample.id), function(id){
-    y = as.matrix(countmat[, ct_sample.id %in% id])
-    yy = sweep(y, 1, sqrt(var.adj.q), '/')
-    apply(yy,1,sum, na.rm = TRUE)/sum(yy)
+    y = countmat[, ct_sample.id %in% id, drop = FALSE]
+    yy = Matrix::rowSums(y, na.rm = TRUE)/sqrt(var.adj.q[, 1])
+    yy[is.nan(yy)] <- 0
+    yy/sum(yy)
   })
 
   basis.mvw <- sapply(unique(mean.id[,1]), function(id){
     z <- sum.mat[mean.id[,1]]
     mean.mat.z <- t(t(mean.mat.mvw)*z)
     y = as.matrix(mean.mat.z[,mean.id[,1] %in% id])
-    apply(y,1,mean, na.rm = TRUE)
+    rowMeans(y, na.rm = TRUE)
   })
 
   # reorder columns

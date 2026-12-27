@@ -1,3 +1,4 @@
+use crate::p_values::{moments, welch};
 use crate::{Result, Table};
 
 /// Accuracy of the estimated proportions.
@@ -38,6 +39,37 @@ pub fn evaluate(truth: &Table, estimated: &Table) -> Result<Metrics> {
             .map(|j| accuracy(&truth.column(j), &estimated.column(j)))
             .collect(),
     })
+}
+
+/// Comparison of a cell type between two conditions.
+#[derive(Clone, Debug, PartialEq)]
+pub struct Change {
+    pub cell_type: String,
+    pub mean_1: f64,
+    pub mean_2: f64,
+    pub p_value: f64,
+}
+
+/// Welch's t-test of each cell type between two lists of samples, to find the types
+/// that change between two conditions.
+pub fn compare_conditions(
+    proportions: &Table,
+    first: &[String],
+    second: &[String],
+) -> Result<Vec<Change>> {
+    let one = proportions.select(None, Some(first))?;
+    let two = proportions.select(None, Some(second))?;
+    let of = |table: &Table, i| moments(table.values.row(i), &vec![1.0; table.cols.len()]);
+    let compare = |(i, name): (usize, &String)| {
+        let (one, two) = (of(&one, i), of(&two, i));
+        Change {
+            cell_type: name.clone(),
+            mean_1: one.1,
+            mean_2: two.1,
+            p_value: welch(one, two),
+        }
+    };
+    Ok(proportions.rows.iter().enumerate().map(compare).collect())
 }
 
 fn accuracy(truth: &[f64], estimated: &[f64]) -> Accuracy {

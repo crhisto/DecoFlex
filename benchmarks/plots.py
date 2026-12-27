@@ -35,10 +35,10 @@ for version, color in COLORS.items():
                       ha="left" if side == 1 else "right",
                       textcoords="offset points")
 axes.set_xscale("log")
-ticks = [1, 3, 10, 30, 100, 300, 1000]
+ticks = [1, 3, 10, 30, 100]
 axes.set_xticks(ticks, [f"{tick}x" for tick in ticks])
 axes.minorticks_off()
-axes.set_xlim(0.8, 1200)
+axes.set_xlim(0.8, 170)
 axes.set_ylim(-0.5, len(speed) - 0.45)
 axes.set_yticks(rows, [f"{name}\n{p['cells']:,} cells x {p['genes']:,} genes"
                        for name, p in speed.items()], color=INK)

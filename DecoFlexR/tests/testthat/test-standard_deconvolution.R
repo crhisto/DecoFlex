@@ -51,3 +51,16 @@ test_that("Data without common genes stops with a clear error", {
   expect_error(run_standard_deconvolution(simulated$bulk, profiles),
                "any gene in common")
 })
+
+test_that("A sample without expression in the markers has no proportions", {
+  skip_without_nmmflex()
+  simulated$bulk[1:100, "bulk2"] <- 0
+  expect_warning(
+    result <- quietly(run_standard_deconvolution(simulated$bulk, profiles,
+                                                 markers = rownames(profiles)[1:100])),
+    "bulk2")
+
+  expect_true(all(is.na(result$h$bulk2)))
+  others <- setdiff(colnames(simulated$proportions), "bulk2")
+  expect_lt(mean_error(result$h, simulated$proportions[, others]), 0.001)
+})

@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import numpy as np
 import pandas as pd
+from scipy.stats import ttest_ind
 
 
 def evaluate(truth, estimated):
@@ -31,6 +32,23 @@ def evaluate(truth, estimated):
                         for i in t.index],
         })
     return result
+
+
+def compare_conditions(proportions, first, second):
+    """Welch's t-test of each cell type between two lists of samples, to find the
+    types that change between two conditions."""
+    one, two = proportions[list(first)], proportions[list(second)]
+    p_values = ttest_ind(one, two, axis=1, equal_var=False).pvalue
+    return pd.DataFrame({"mean_1": one.mean(axis=1), "mean_2": two.mean(axis=1),
+                         "p_val": p_values}, index=proportions.index)
+
+
+def grid_search_table(results):
+    """One row for each result of the grid search of NMMFlex, with its weights and
+    its divergence. The table can be drawn with plots.plot_grid_search()."""
+    return pd.DataFrame([{"alpha": r.alpha, "beta": r.beta,
+                          "divergence": r.divergence_value,
+                          "delta": r.delta_divergence_value} for r in results])
 
 
 def _pearson(a, b):
