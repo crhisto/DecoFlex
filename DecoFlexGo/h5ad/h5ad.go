@@ -13,7 +13,7 @@ import (
 // Read reads the counts of the cells of a file. They are in X, or in the layer if it
 // is not empty ("raw" is the X of raw). typeColumn and sampleColumn are columns of
 // obs; without the second (""), all the cells are from the same sample. Cells without
-// type are not used. The files compressed with lzf can not be read: use gzip.
+// type are not used.
 func Read(path, typeColumn, sampleColumn, layer string) (*decoflex.Cells, error) {
 	cells, err := read(path, typeColumn, sampleColumn, layer)
 	if err != nil {
@@ -23,6 +23,7 @@ func Read(path, typeColumn, sampleColumn, layer string) (*decoflex.Cells, error)
 }
 
 type file struct {
+	source   *hdf5.File
 	datasets map[string]*hdf5.Dataset
 	groups   map[string]*hdf5.Group
 }
@@ -33,7 +34,7 @@ func read(path, typeColumn, sampleColumn, layer string) (*decoflex.Cells, error)
 		return nil, err
 	}
 	defer source.Close()
-	f := &file{map[string]*hdf5.Dataset{}, map[string]*hdf5.Group{}}
+	f := &file{source, map[string]*hdf5.Dataset{}, map[string]*hdf5.Group{}}
 	source.Walk(func(path string, object hdf5.Object) {
 		path = strings.Trim(path, "/")
 		switch object := object.(type) {
@@ -134,21 +135,10 @@ func (f *file) column(table, name string) ([]string, error) {
 	return f.text(path)
 }
 
-const lzf hdf5.FilterID = 32000
-
 func (f *file) dataset(path string) (*hdf5.Dataset, error) {
 	dataset, ok := f.datasets[path]
 	if !ok {
 		return nil, fmt.Errorf("%s does not exist, or is not of text or numbers", path)
-	}
-	layout, err := dataset.Layout()
-	if err != nil {
-		return nil, fmt.Errorf("%s: %w", path, err)
-	}
-	for _, filter := range layout.Filters {
-		if filter.ID == lzf {
-			return nil, fmt.Errorf("%s is compressed with lzf, that can not be read. Write the file with gzip", path)
-		}
 	}
 	return dataset, nil
 }
@@ -163,13 +153,20 @@ func (f *file) text(path string) ([]string, error) {
 		return nil, fmt.Errorf("%s: %w", path, err)
 	}
 	if kind.Class == hdf5.ClassInteger || kind.Class == hdf5.ClassFloat {
-		values, err := dataset.Read()
+		values, err := f.numbers(path)
 		if err != nil {
-			return nil, fmt.Errorf("%s: %w", path, err)
+			return nil, err
 		}
 		out := make([]string, len(values))
 		for i, v := range values {
 			out[i] = strconv.FormatFloat(v, 'g', -1, 64)
+		}
+		return out, nil
+	}
+	if isLZF(dataset) {
+		out, err := f.lzfText(dataset)
+		if err != nil {
+			return nil, fmt.Errorf("%s: %w", path, err)
 		}
 		return out, nil
 	}
@@ -192,7 +189,11 @@ func (f *file) numbers(path string) ([]float64, error) {
 	if err != nil {
 		return nil, err
 	}
-	out, err := dataset.Read()
+	read := dataset.Read
+	if isLZF(dataset) {
+		read = func() ([]float64, error) { return f.lzfNumbers(dataset) }
+	}
+	out, err := read()
 	if err != nil {
 		return nil, fmt.Errorf("%s: %w", path, err)
 	}

@@ -9,8 +9,6 @@ have, and what is pending in the project.
 
 - [ ] Python, Go and Rust: the marker test `MAST`. There are no libraries with its model in
       these languages.
-- [ ] Go: read `.h5ad` files compressed with LZF. The library that reads them fails with
-      this compression, so the reader stops with an error that says how to write them again.
 - [ ] Publish NMMFlex in PyPI and crates.io. Both require it before the Python and Rust
       versions of DecoFlex can be published there.
 - [ ] Tag versions, so that `go install ...@latest` and the others install a fixed one.
@@ -33,9 +31,12 @@ have, and what is pending in the project.
 | Special functions of the marker tests | SciPy | gonum | special |
 | Random numbers of R (`threshold_cut`) | NumPy | gonum | rand_mt |
 | `.h5ad` files | anndata | scigolib/hdf5 | hdf5-pure |
-| Compressed files | anndata, pandas | standard library | flate2 |
+| Compressed files | anndata, pandas | standard library, and DecoFlex for LZF | flate2 |
 | Clustering of the discovered tree | SciPy | DecoFlex | DecoFlex |
 | Plots | matplotlib | gonum/plot | plotters |
+
+Go reads LZF by itself because hdf5 0.16.1 still decodes it wrong. `h5ad/lzf.go` can be
+removed when the library is fixed.
 
 The regressions of the marker tests (`negbinom`, `poisson` and `LR`) are part of DecoFlex in
 the three languages, although there are libraries with some of them: the p-values of the genes
